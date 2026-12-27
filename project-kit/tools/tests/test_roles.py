@@ -1,11 +1,13 @@
 """The template's role guard and results-only test interface, as a project runs them."""
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "template" / ".claude"
 JUNIT = "<testsuites><testsuite>{}</testsuite></testsuites>"
@@ -100,6 +102,91 @@ class GuardTest(ProjectTest):
                         "git commit --file=tests/a.test.ts", "git add 'unclosed"):
             self.assertRefused("developer", "Bash", command=command)
 
+    def test_the_runners_report_is_out_of_reach(self):
+        config = json.loads((self.root / ".claude/roles/roles.json").read_text(encoding="utf-8"))
+        config["tiers"] = {"unit": {"command": ["x"], "report": "out/unit.json", "filter": "-t"}}
+        self.write(".claude/roles/roles.json", json.dumps(config))
+        for name in ("out/unit.json", ".test-results/e2e.xml", "test-results/a/error-context.md",
+                     "playwright-report/index.html"):
+            path = str(self.write(name, "Expected: 41"))
+            for agent in ("developer", "tester"):
+                self.assertRefused(agent, "Read", file_path=path)
+
+    def test_a_role_writes_only_its_own_side(self):
+        for name in (".claude/roles/roles.json", ".claude/roles/test_results.py", "package.json",
+                     ".claude/settings.json", "vitest.config.ts", ".bioeksen/test-order",
+                     "CLAUDE.md", ".github/workflows/ci.yml", "docs/specs/README.md",
+                     "src/.bioeksen/software-id", "src/.claude/settings.json"):
+            for agent in ("developer", "tester"):
+                for tool in ("Write", "Edit"):
+                    self.assertRefused(agent, tool, file_path=str(self.root / name))
+        self.assertAllowed("developer", "Read", file_path=str(self.root / "package.json"))
+        self.assertAllowed("developer", "Write", file_path=str(self.root / "src/new/b.ts"))
+        self.assertAllowed("tester", "Write", file_path=str(self.root / "tests/b.test.ts"))
+        self.assertRefused("developer", "Write",
+                           file_path=str(Path.home() / ".claude/settings.json"))
+
+    def test_a_scratch_file_may_be_written(self):
+        path = str(Path(tempfile.gettempdir()) / "message.txt")
+        self.assertAllowed("developer", "Write", file_path=path)
+
+    def test_git_shows_no_staged_content(self):
+        for command in ("git status -vv", "git status -v", "git status --verbose",
+                        "git commit --dry-run -v", "git commit -v -m x", "git commit -vm x",
+                        "git commit -p", "git commit --verb -m x", "git add -p", "git add -n .",
+                        "git commit --no-verify -m x", "git commit --amend -m x",
+                        "git -C . status", "git commit"):
+            self.assertRefused("developer", "Bash", command=command)
+        for command in ("git status --short", "git add -A", "git add src/a.ts"):
+            self.assertAllowed("developer", "Bash", command=command)
+
+    def test_a_normal_commit_message_is_accepted(self):
+        message = ("feat(bookings): refuse a full shelf\n\nThe shelf's limit; see {x} & <y> | 5 > 3.\n\n"
+                   "Change-Id: a-1\nCo-Authored-By: A <a@example.invalid>")
+        for command in (f'git commit -m "{message}"', "git commit -m 'fix: a $5 `limit`'",
+                        "git commit -m 'fix: a' -m 'tests'", 'git commit --message="feat(a): b"'):
+            self.assertAllowed("developer", "Bash", command=command)
+
+    def test_quotes_do_not_hide_shell_syntax(self):
+        for command in ('git commit -m "$(cat tests/a.test.ts)"', 'git commit -m "`id`"',
+                        "git commit -m 'a' ; id", "git commit -m 'a'$(id)", "git commit -m a\\\nid",
+                        "git add src/*.ts", "git commit -m \"a\\\"\" ; id", "git status #x"):
+            self.assertRefused("developer", "Bash", command=command)
+
+    def test_a_command_without_a_star_takes_no_arguments(self):
+        self.assertAllowed("developer", "Bash", command="pnpm run typecheck")
+        for command in ("pnpm run typecheck --showConfig", "pnpm run lint --format json tests",
+                        "pnpm run lint --output-file .claude/roles/roles.json"):
+            self.assertRefused("developer", "Bash", command=command)
+
+    def test_a_role_runs_the_scripts_the_skills_ask_of_it(self):
+        base = self.root / ".bioeksen-sds/plugins/bioeksen-sds/skills"
+        for skill, name in (("sds-commit", "mint_change_id"), ("sds-project", "read_facts"),
+                            ("sds-project", "check_comments"), ("sds-testing", "scan_tests")):
+            script = self.write(f"{base.relative_to(self.root)}/{skill}/scripts/{name}.py", "x")
+            for agent in ("developer", "tester"):
+                self.assertAllowed(agent, "Bash", command=f'python3 "{script}"')
+        self.assertAllowed("developer", "Bash", command=f"python3 {script} src")
+        for given in ("tests", "."):
+            self.assertRefused("developer", "Bash", command=f"python3 {script} {given}")
+        elsewhere = self.write("src/skills/sds-testing/scripts/scan_tests.py", "x")
+        other = self.write(f"{base.relative_to(self.root)}/sds-x/scripts/other.py", "x")
+        for path in (elsewhere, other):
+            self.assertRefused("developer", "Bash", command=f"python3 {path}")
+
+    def test_an_installed_plugins_scripts_run_too(self):
+        home = self.root.parent / "home"
+        script = home / "plugins/cache/m/bioeksen-sds/1/skills/sds-commit/scripts/mint_change_id.py"
+        script.parent.mkdir(parents=True)
+        script.write_text("x", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(home)}):
+            self.assertAllowed("developer", "Bash", command=f"python3 {script}")
+
+    def test_a_developer_builds_and_proves(self):
+        for command in ("pnpm run build", "pnpm run test:prove new",
+                        "pnpm run test:prove run /tmp/sds-prove-x --grep adds"):
+            self.assertAllowed("developer", "Bash", command=command)
+
     def test_a_restricted_role_starts_no_agent_and_uses_no_unknown_tool(self):
         for tool in ("Agent", "Task", "mcp__files__read"):
             self.assertRefused("developer", tool, prompt="read tests/a.test.ts")
@@ -123,6 +210,56 @@ class GuardTest(ProjectTest):
         self.assertNotIn("matcher", entry)
         self.assertIn("role_guard.py", entry["hooks"][0]["command"])
         self.assertEqual(entry["hooks"][0]["onFailure"], "block")
+
+
+class ProveTest(ProjectTest):
+    """prove.py: a developer's throwaway copy, without the other side's files."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.rmtree(self.root / ".git")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.write(".gitignore", "node_modules\n.env\n")
+        self.write(".env", "SECRET")
+        self.write("node_modules/x/index.js", "x")
+        config = json.loads((self.root / ".claude/roles/roles.json").read_text(encoding="utf-8"))
+        runner = ("import json, pathlib\nok = pathlib.Path('src/a.ts').read_text() == 'x'\n"
+                  "pathlib.Path('r.json').write_text(json.dumps({'testResults': [{'name': "
+                  "str(pathlib.Path('src/a.test.ts').resolve()), 'status': 'x', 'assertionResults':"
+                  " [{'title': 'own', 'status': 'passed' if ok else 'failed', 'failureMessages': "
+                  "['expect 1']}]}]}))\n")
+        self.write("runner.py", runner)
+        config["tiers"] = {"unit": {"command": [sys.executable, "runner.py"], "report": "r.json",
+                                    "filter": "-t"}}
+        self.write(".claude/roles/roles.json", json.dumps(config))
+
+    def prove(self, *args: str) -> tuple[int, str]:
+        done = subprocess.run([sys.executable, str(self.root / ".claude/roles/prove.py"), *args],
+                              cwd=self.root, text=True, capture_output=True)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_a_rule_is_broken_in_a_copy_and_the_copy_removed(self):
+        status, out = self.prove("new")
+        self.assertEqual(status, 0, out)
+        copy = Path(out.strip().splitlines()[-1])
+        self.addCleanup(shutil.rmtree, copy, True)
+        self.assertTrue((copy / "node_modules/x/index.js").is_file())
+        for hidden in ("tests/a.test.ts", "docs/review_findings", ".env", ".git"):
+            self.assertFalse((copy / hidden).exists(), hidden)
+        self.assertEqual(self.prove("run", str(copy))[0], 0)
+        (copy / "src/a.ts").write_text("broken", encoding="utf-8")
+        status, out = self.prove("run", str(copy))
+        self.assertEqual(status, 1, out)
+        self.assertIn("FAIL unit own", out)
+        self.assertEqual((self.root / "src/a.ts").read_text(encoding="utf-8"), "x")
+        self.assertEqual(self.prove("remove", str(copy))[0], 0)
+        self.assertFalse(copy.exists())
+        self.assertTrue((self.root / "node_modules/x/index.js").is_file())
+
+    def test_only_a_copy_it_made_is_run_or_removed(self):
+        for action in ("run", "remove"):
+            self.assertEqual(self.prove(action, str(self.root))[0], 2)
+        self.assertTrue(self.root.exists())
 
 
 class ResultsTest(ProjectTest):
@@ -197,9 +334,25 @@ class ResultsTest(ProjectTest):
         self.assertIn("NOT RUN", out)
         self.assertNotIn("old", out)
 
-    def test_a_run_that_found_no_test_is_not_a_pass(self):
-        self.tier('{"testResults": []}')
-        self.assertEqual(self.results("--view", "developer")[0], 2)
+    def test_a_tier_with_no_test_yet_is_said_and_fails_nothing_alone(self):
+        self.tier('{"testResults": []}', 1)
+        status, out = self.results("--view", "developer")
+        self.assertEqual(status, 2, out)
+        config = json.loads((self.root / ".claude/roles/roles.json").read_text(encoding="utf-8"))
+        full = self.jest("tests/a.test.ts", ("a", "passed", ""))
+        self.write("full.py", f"import pathlib\npathlib.Path('f.out').write_text({full!r})\n")
+        config["tiers"]["full"] = {"command": [sys.executable, "full.py"], "report": "f.out",
+                                   "filter": "-t"}
+        self.write(".claude/roles/roles.json", json.dumps(config))
+        status, out = self.results("--view", "developer")
+        self.assertEqual(status, 0, out)
+        self.assertIn("NO TEST unit", out)
+
+    def test_no_report_is_left_behind(self):
+        for report in (self.jest("tests/a.test.ts", ("a", "failed", self.WRONG)), "{"):
+            self.tier(report, 1)
+            self.results("--view", "developer")
+            self.assertFalse((self.root / "r.out").exists())
 
     def test_a_runner_that_fails_with_every_test_passed_is_not_a_pass(self):
         self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")), 1)

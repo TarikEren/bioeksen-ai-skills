@@ -2,27 +2,61 @@
   "roles": {
     "developer": {
       "agents": ["developer", "*-developer"],
-      "hidden": ["tests/**", "e2e/**", "docs/review_findings/**"],
+      "hidden": [
+        "tests/**",
+        "e2e/**",
+        "docs/review_findings/**",
+        ".test-results/**",
+        "test-results/**",
+        "playwright-report/**"
+      ],
       "visible": ["tests/README.md"],
+      "writes": ["src/**", "app/**", "lib/**", "public/**"],
       "commands": [
-        "pnpm run test:results",
+        "pnpm run test:results *",
+        "pnpm run test:prove *",
         "pnpm run typecheck",
         "pnpm run lint",
-        "git status",
-        "git add",
-        "git commit"
+        "pnpm run build",
+        "git status *",
+        "git add *",
+        "git commit *"
+      ],
+      "scripts": [
+        "read_facts.py",
+        "check_comments.py",
+        "scan_tests.py",
+        "mint_change_id.py"
       ]
     },
     "tester": {
       "agents": ["tester", "qa-engineer"],
-      "hidden": ["src/**", "app/**", "lib/**", "docs/review_findings/**"],
+      "hidden": [
+        "src/**",
+        "app/**",
+        "lib/**",
+        "docs/review_findings/**",
+        ".test-results/**",
+        "test-results/**",
+        "playwright-report/**",
+        "coverage/**"
+      ],
       "visible": [],
+      "writes": ["tests/**", "e2e/**"],
       "commands": [
-        "pnpm run test:results:tester",
+        "pnpm run test:results:tester *",
         "pnpm run typecheck:tests",
-        "git status",
-        "git add",
-        "git commit"
+        "pnpm run lint",
+        "git status *",
+        "git add *",
+        "git commit *"
+      ],
+      "scripts": [
+        "read_facts.py",
+        "check_comments.py",
+        "scan_tests.py",
+        "mint_change_id.py",
+        "check_specs.py"
       ]
     }
   },
