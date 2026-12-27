@@ -68,7 +68,7 @@ The footer should contain the change identifier, issue references and informatio
   - Gerrit uses a `Change-Id:` trailer of its own, `I` followed by 40 hex digits. The two formats cannot share one trailer, so a repository reviewed through Gerrit MUST NOT install Gerrit's commit-msg hook alongside this convention
 - A `feat` or `fix` commit that adds nothing to a test, or only what cannot prove a behaviour, such as a comment or a skipped test, MUST carry a `Test-Exempt:` trailer naming the exemption it relies on, a value from the exemptions table in `sds-testing/SKILL.md`, e.g. `Test-Exempt: docs`
   - At most one per commit, in the final trailer paragraph beside `Change-Id:`. Any other commit carries none
-  - The trailer makes the claim visible in review and checkable in CI; a commit that adds to a test needs no trailer
+  - The trailer makes the claim visible in review, and CI fails it when the commit changes more than the exemption covers, per **Exemptions** in `sds-testing/SKILL.md`; a commit that adds to a test needs no trailer
 - A commit minted with a monorepo's own id carries an `Affects:` trailer for each release unit it affects and a `Changes-Package:` trailer for each shared package it changes, e.g. `Affects: bio-inventory` and `Changes-Package: @bioeksen/ui`
   - In the final trailer paragraph beside `Change-Id:`, one per line, exactly as the script prints them. A commit minted with a unit's id carries neither, and so does every commit in a repository holding one service
   - They say which units the commit reached, and so which units' release notes list it, per **Release units** in [release-notes](references/release-notes.md)

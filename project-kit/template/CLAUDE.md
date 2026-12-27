@@ -55,9 +55,9 @@ Then:
 
 - `python .bioeksen-sds/project-kit/tools/commit_msg.py --range origin/main..HEAD`
   checks this branch's commit messages.
-- `python .bioeksen-sds/project-kit/tools/check_tests.py --range origin/main..HEAD`
+- `python .bioeksen-sds/project-kit/tools/check_tests.py --range origin/main..HEAD --main origin/main`
   checks that each of this branch's `feat` and `fix` commits adds to a test, or
-  names its exemption. Deleting a test, or adding one that is skipped or asserts
+  names an exemption that covers everything it changes. Deleting a test, or adding one that is skipped or asserts
   nothing, does not count. What counts as a test is listed in `.bioeksen/test-paths`
   when the project declares it, and is a built-in list otherwise.
 - `python .bioeksen-sds/project-kit/tools/check_release_note.py <version>`

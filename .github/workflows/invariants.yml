@@ -38,7 +38,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           python project-kit/tools/commit_msg.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
-          python project-kit/tools/check_tests.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
+          python project-kit/tools/check_tests.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}" --main origin/main
 
       - name: Check the commits this push adds
         if: >-
@@ -46,7 +46,7 @@ jobs:
           github.event.before != '0000000000000000000000000000000000000000'
         run: |
           python project-kit/tools/commit_msg.py --range "${{ github.event.before }}..${{ github.sha }}"
-          python project-kit/tools/check_tests.py --range "${{ github.event.before }}..${{ github.sha }}"
+          python project-kit/tools/check_tests.py --range "${{ github.event.before }}..${{ github.sha }}" --main origin/main
 
       - name: Check the release note
         if: startsWith(github.ref, 'refs/tags/v')
