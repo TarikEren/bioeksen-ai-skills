@@ -120,6 +120,8 @@ def has_shell_syntax(command: str) -> bool:
     quote, escaped = "", False
     for character in command:
         if escaped:
+            if character == "\n":
+                return True  # the shell joins the lines, and the words here would not
             escaped = False
         elif quote == '"' and character == "\\":
             escaped = True

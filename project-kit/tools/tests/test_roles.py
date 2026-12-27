@@ -150,6 +150,7 @@ class GuardTest(ProjectTest):
     def test_quotes_do_not_hide_shell_syntax(self):
         for command in ('git commit -m "$(cat tests/a.test.ts)"', 'git commit -m "`id`"',
                         "git commit -m 'a' ; id", "git commit -m 'a'$(id)", "git commit -m a\\\nid",
+                        'git add "tes\\\nts/a.test.ts"',
                         "git add src/*.ts", "git commit -m \"a\\\"\" ; id", "git status #x"):
             self.assertRefused("developer", "Bash", command=command)
 
