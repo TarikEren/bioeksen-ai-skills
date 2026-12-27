@@ -623,7 +623,8 @@ reported as not proven, with the reason, and never as proven.
 precondition test is what shows it fails for that reason.
 
 The scan finds the tests no broken rule is needed to see through: skipped,
-without an assertion, or asserting only on a literal. Run it first:
+without an assertion, asserting only on a literal, or asserting only in a
+`catch` that is never reached when the call succeeds. Run it first:
 
 ```bash
 python ${CLAUDE_SKILL_DIR}/scripts/scan_tests.py tests e2e

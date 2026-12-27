@@ -59,6 +59,26 @@ class ReadTestsTest(unittest.TestCase):
                        'it("a", () => { f(); expect("x").toBe("x"); });'):
             self.assertFlagged(source, "literal")
 
+    def test_a_test_that_asserts_only_where_something_was_thrown(self):
+        for source in (
+                'it("a", async () => { try { await f(); } catch (e) { expect(e.code).toBe(1); } });',
+                'it("a", async () => { try { await f(); } catch { expect(g()).toBe(1); } finally { h(); } });',
+                'it("a", () => { try { f(); } catch (e) { try { g(); } catch (x) { expect(x).toBe(1); } } });',
+                'it("a", async () => { await f().catch((e) => { expect(e.code).toBe(1); }); });'):
+            self.assertFlagged(source, "only in a catch")
+
+    def test_a_catch_that_must_be_reached_proves(self):
+        for source in (
+                'it("a", () => { expect.assertions(1); try { f(); } catch (e) { expect(e.code).toBe(1); } });',
+                'it("a", () => { expect.hasAssertions(); try { f(); } catch (e) { expect(e).toBe(1); } });',
+                'it("a", () => { try { f(); throw new Error("no"); } catch (e) { expect(e.code).toBe(1); } });',
+                'it("a", () => { try { f(); fail("no"); } catch (e) { expect(e.code).toBe(1); } });',
+                'it("a", () => { try { f(); expect.unreachable(); } catch (e) { expect(e.code).toBe(1); } });',
+                'it("a", () => { let x; try { f(); } catch (e) { x = e; } expect(x.code).toBe(1); });',
+                'it("a", async () => { const x = await f().catch((e) => e); expect(x.code).toBe(1); });',
+                'it("a", () => { try { f(); } catch (e) { expect(e).toBe(1); } expect(g()).toBe(2); });'):
+            self.assertProves(source)
+
     def test_a_literal_beside_a_real_assertion_proves(self):
         self.assertProves('it("a", () => { expect(1).toBe(1); expect(f()).toBe(2); });')
 
@@ -143,6 +163,16 @@ class PythonTest(unittest.TestCase):
                 found = self.why(source)
                 self.assertEqual(len(found), 1)
                 self.assertIn(reason, found[0] or "")
+
+    def test_assertions_only_in_an_except(self):
+        self.assertIn("only in a catch", self.why(
+            "def test_a():\n    try:\n        f()\n    except E as e:\n        assert e.code == 1\n")[0] or "")
+        for body in ("        f()\n        raise RuntimeError\n    except E as e:\n        assert e.code == 1\n",
+                     "        f()\n        self.fail()\n    except E as e:\n        assert e.code == 1\n",
+                     "        f()\n    except E as e:\n        assert e.code == 1\n    else:\n"
+                     "        pytest.fail('no')\n",
+                     "        f()\n    except E as e:\n        assert e.code == 1\n    assert g()\n"):
+            self.assertEqual(self.why("def test_a(self):\n    try:\n" + body), [None], body)
 
     def test_the_title_is_the_docstring_and_the_line_the_functions(self):
         source = 'import x\n\ndef test_a():\n    """WID-1.AC1: a rule."""\n    assert f()\n'
