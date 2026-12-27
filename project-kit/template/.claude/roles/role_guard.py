@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the developer and the tester on their own side, as a PreToolUse hook.
+"""Hold the developer, the tester and the reviewer to their roles, as a PreToolUse hook.
 
 Claude Code runs it before every tool call, with the call as JSON on standard
 input, and names the subagent making it. roles.json beside this file says which
@@ -10,11 +10,14 @@ A restricted agent:
 - reads, writes and searches no hidden path, wherever a link or a .. leads, in
   the repository, in any service of it, or in a copy of the project elsewhere;
 - writes only under its own paths, so that it cannot change what restricts it:
-  this folder, the settings, the package scripts, or a runner's configuration;
+  this folder, the settings, the package scripts, or a runner's configuration.
+  In a throwaway copy prove.py made it writes the paths under proves too, which
+  is where a reviewer, who writes no code and no test, breaks a rule;
 - searches no folder that holds a hidden path, since the results would show it;
 - runs only the commands listed, and the sds skills' scripts it is given, with
   no shell syntax outside quotes. A command takes arguments only where its entry
-  ends in *, and git only the options that show no file's content;
+  ends in *, and git only the options that show no file's content, unless the
+  role sees every file, and then none that writes one;
 - starts no other agent, which would not be restricted, and uses no tool this
   file does not know.
 
@@ -26,6 +29,7 @@ the review's to see, or a separate checkout's to prevent.
 from __future__ import annotations
 
 import fnmatch
+import glob
 import json
 import os
 import re
@@ -51,11 +55,14 @@ GIT = {
     "commit": {"-m": True, "--message": True, "-F": True, "--file": True, "-q": False,
                "--quiet": False},
 }
+# What a role that sees every file may also ask of git: they write only with --output.
+GIT_READS = {"diff", "log", "show", "rev-parse", "merge-base"}
 MESSAGE = {"-m", "--message", "-F", "--file"}
 SKILL_SCRIPT = re.compile(r"/skills/sds-[a-z-]+/scripts/([a-z_]+\.py)$")
 # Git's own store holds every side's files, and a transcript what other agents read.
 ALWAYS_HIDDEN = (".git", ".git/**")
 NEVER_WRITTEN = {".git", ".claude", ".bioeksen", ".bioeksen-sds"}
+COPY = "sds-prove-"  # how the name of a copy prove.py makes starts
 TRANSCRIPTS = "/.claude/projects/"
 SKIPPED_DIRS = {".git", "node_modules", ".next", "dist", "build", ".venv", "__pycache__"}
 
@@ -99,7 +106,8 @@ def hidden_below(folder: Path, role: dict) -> Path | None:
     for parent, names, files in os.walk(folder):
         names[:] = [name for name in names if name not in SKIPPED_DIRS]
         for name in files:
-            if is_hidden(Path(parent, name), role):
+            # A worktree's .git is a file that names its store, and holds nothing.
+            if name not in SKIPPED_DIRS and is_hidden(Path(parent, name), role):
                 return Path(parent, name)
     return None
 
@@ -117,7 +125,7 @@ def check_search(tool: str, given: dict, cwd: Path, role: dict) -> None:
 
 def has_shell_syntax(command: str) -> bool:
     """Whether a shell would do more with a command than run it with its words."""
-    quote, escaped = "", False
+    quote, escaped, before = "", False, " "
     for character in command:
         if escaped:
             if character == "\n":
@@ -132,13 +140,21 @@ def has_shell_syntax(command: str) -> bool:
                 return True
         elif character in "'\"":
             quote = character
-        elif character in UNQUOTED:
-            return True
+        elif character in UNQUOTED and not (character == "~" and (before.isalnum() or before in "~^")):
+            return True  # a ~ inside a word, as in HEAD~1, is only itself
+        before = character
     return False
 
 
-def check_git(words: list[str]) -> list[str]:
+def check_git(words: list[str], role: dict) -> list[str]:
     """The files a git command names, once each of its options is known to be safe."""
+    if words[1] in GIT_READS and role["sees_all"]:
+        # git takes a shortened option, and --ou is one of --output.
+        if any(word.startswith("--ou") and word != "--ours" for word in words):
+            raise Refused("git writes no file here: leave --output out")
+        return []
+    if words[1] not in GIT:
+        raise Refused(f"git {words[1]} may show files your role does not see")
     options, files, given = GIT.get(words[1], {}), [], set()
     rest = iter(words[2:])
     for word in rest:
@@ -197,7 +213,7 @@ def check_command(command: str, cwd: Path, role: dict) -> None:
                 break
         else:
             raise Refused(f"your role runs only: {allowed}")
-        files = check_git(words) if words[0] == "git" else words
+        files = check_git(words, role) if words[0] == "git" else words
     for word in files:
         for part in {word, word.partition("=")[2]} - {""}:
             if is_hidden(resolve(part, cwd), role):
@@ -207,27 +223,32 @@ def check_command(command: str, cwd: Path, role: dict) -> None:
 def check_write(path: Path, role: dict) -> None:
     """Refuse a write outside the role's own paths. A scratch file, in the
     system's temporary folder and in no project, is anyone's."""
-    above = homes(path)
+    above, scratch = homes(path), Path(os.path.realpath(tempfile.gettempdir()))
     if not NEVER_WRITTEN & set(path.parts[len(above[-1].parts):] if above else path.parts):
         if any(matches(path.relative_to(home).as_posix().casefold(), role.get("writes", []))
                for home in above):
             return
-        if not above and path.is_relative_to(os.path.realpath(tempfile.gettempdir())):
-            return
+        if path.is_relative_to(scratch):
+            copy, _, inner = path.relative_to(scratch).as_posix().casefold().partition("/")
+            if not above or (copy.startswith(COPY) and matches(inner, role.get("proves", []))):
+                return
     raise Refused(f"your role writes only {', '.join(role.get('writes', []))}: report what else "
                   "needs changing")
 
 
 def role_of(agent: str, roles: dict) -> dict | None:
+    """The role an agent has, with its own name where a path it writes has {agent}."""
     name = agent.rsplit(":", 1)[-1]  # a plugin's agent is plugin:name
-    return next((role for role in roles.values()
+    role = next((role for role in roles.values()
                  if any(fnmatch.fnmatchcase(name, pattern) for pattern in role["agents"])), None)
+    return role and {**role, "writes": [path.replace("{agent}", glob.escape(name))
+                                        for path in role.get("writes", [])]}
 
 
 def with_reports(role: dict, configuration: dict) -> dict:
     """The role, with each tier's report hidden: it holds what the results leave out."""
     reports = [tier["report"] for tier in configuration.get("tiers", {}).values()]
-    return {**role, "hidden": [*role["hidden"], *reports]}
+    return {**role, "hidden": [*role["hidden"], *reports], "sees_all": not role["hidden"]}
 
 
 def check(event: dict) -> None:

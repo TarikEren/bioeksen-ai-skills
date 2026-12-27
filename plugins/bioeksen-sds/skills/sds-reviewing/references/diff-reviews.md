@@ -19,12 +19,12 @@ review log, whose **Branch** column says which rows are this branch's: the commi
 never the other's, because the two read different parts of a change.
 
 ```bash
-git merge-base --is-ancestor <last-base> HEAD && echo usable
+git merge-base --is-ancestor <last-base> HEAD
 ```
 
-| Result | The diff starts at |
+| Exit status | The diff starts at |
 |---|---|
-| `usable` | `<last-base>` |
+| 0 | `<last-base>` |
 | Anything else: the commit is gone or was rebased away, or there is no earlier review of this branch | The branch's merge base with main, `git merge-base origin/main HEAD` |
 
 On main itself, with no earlier review, use the default § 2 gives. Never guess

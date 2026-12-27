@@ -33,6 +33,8 @@ missing or empty, ask for the id.
   and only an exemption that skill lists counts.
 - A developer or tester agent sees only its own side: `.claude/roles/` refuses
   it the other's files, any write outside its own folders, and other commands.
+  A reviewer agent reads both sides, and writes only its own review record and
+  the throwaway copy it proves tests in.
   A developer sees an acceptance failure without what the test expected.
   Never work around a refusal; report it. Only a person changes that folder.
 - Error codes come verbatim from the closed list in the `sds-logging` skill.

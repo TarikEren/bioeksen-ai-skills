@@ -58,6 +58,33 @@
         "mint_change_id.py",
         "check_specs.py"
       ]
+    },
+    "reviewer": {
+      "agents": ["reviewer", "*-reviewer"],
+      "hidden": [],
+      "visible": [],
+      "writes": ["docs/review_findings/{agent}/**"],
+      "proves": ["**"],
+      "commands": [
+        "pnpm run test:results:tester *",
+        "pnpm run test:prove:reviewer *",
+        "pnpm run typecheck",
+        "pnpm run typecheck:tests",
+        "pnpm run lint",
+        "git status *",
+        "git diff *",
+        "git log *",
+        "git show *",
+        "git rev-parse *",
+        "git merge-base *"
+      ],
+      "scripts": [
+        "read_facts.py",
+        "check_comments.py",
+        "scan_tests.py",
+        "check_specs.py",
+        "review_record.py"
+      ]
     }
   },
   "acceptance": ["tests/**", "e2e/**"],
