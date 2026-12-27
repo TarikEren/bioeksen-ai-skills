@@ -399,6 +399,69 @@ class ResultsTest(ProjectTest):
         self.assertEqual(status, 0, out)
         self.assertIn("SKIP unit a", out)
 
+    def test_a_reports_folder_is_made(self):
+        self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")))
+        path = self.root / ".claude/roles/roles.json"
+        path.write_text(path.read_text(encoding="utf-8").replace("r.out", "out/new/r.out"), "utf-8")
+        runner = self.root / "runner.py"
+        runner.write_text(runner.read_text(encoding="utf-8").replace("r.out", "out/new/r.out"), "utf-8")
+        status, out = self.results("--view", "developer")
+        self.assertEqual(status, 0, out)
+
+    NODE = """<testsuites><testcase name="WID-1.AC1: top" classname="test">
+        <failure type="testCodeFailure" message="Expected 41">[Error [ERR_TEST_FAILURE]: Expected 41] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected 41
+      at new Promise (&lt;anonymous&gt;)
+      at Test.run (node:internal/test_runner/test:1101:12) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 7,
+    expected: 41
+  }
+}</failure></testcase><testcase name="top passes" classname="test"/>
+        <testsuite name="group"><testsuite name="deep"><testcase name="inner" classname="test"/>
+        </testsuite></testsuite><testcase name="tests/a.test.ts" classname="test">
+        <failure message="test failed">x</failure></testcase>
+        <testcase name="src/a.test.ts" classname="test"/></testsuites>"""
+
+    def test_every_test_of_nodes_own_report_is_read(self):
+        self.tier(self.NODE, 1)
+        status, out = self.results("--view", "developer")
+        self.assertEqual(status, 1, out)
+        for line in ("FAIL unit WID-1.AC1: top - wrong result", "PASS unit top passes",
+                     "PASS unit inner", "FAIL unit a test file did not load", "2 passed, 2 failed"):
+            self.assertIn(line, out)
+        self.assertNotIn("a.test.ts", out)
+
+    def test_nodes_own_details_are_left_out_of_a_message(self):
+        self.tier(self.NODE, 1)
+        out = self.results("--view", "tester")[1]
+        self.assertIn("expected: 41", out)
+        for noise in ("Promise", "Test.run", "generatedMessage", "failureType", "ERR_TEST_FAILURE"):
+            self.assertNotIn(noise, out)
+
+    def test_the_filter_goes_where_the_command_says(self):
+        self.tier(self.jest("tests/a.test.ts", ("WID-1.AC1: a", "passed", "")))
+        path = self.root / ".claude/roles/roles.json"
+        config = json.loads(path.read_text(encoding="utf-8"))
+        config["tiers"]["unit"]["command"] += ["{filter}", "tests/*.ts"]
+        path.write_text(json.dumps(config), encoding="utf-8")
+        for args, expected in ((("--grep", "AC1"), "--testNamePattern AC1 tests/*.ts"),
+                               ((), "tests/*.ts")):
+            self.results("--view", "developer", *args)
+            self.assertEqual((self.root / "args").read_text(encoding="utf-8"), expected)
+
+    def test_a_filter_the_runner_ignored_is_said(self):
+        self.tier(self.jest("tests/a.test.ts", ("WID-1.AC1: a", "passed", ""),
+                            ("WID-1.AC2: b", "passed", "")))
+        self.assertIn("NOT FILTERED unit", self.results("--view", "developer", "--grep", "AC1")[1])
+        self.assertNotIn("NOT FILTERED", self.results("--view", "developer", "--grep", "wid-1")[1])
+        self.assertNotIn("NOT FILTERED", self.results("--view", "developer")[1])
+        self.tier(JUNIT.format('<testsuite name="group"><testcase name="a"/></testsuite>'))
+        self.assertNotIn("NOT FILTERED", self.results("--view", "developer", "--grep", "group a")[1])
+
     def test_the_filter_reaches_the_runner(self):
         self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")))
         self.results("--view", "developer", "--grep", "WID-1\\.AC1")

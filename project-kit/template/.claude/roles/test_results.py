@@ -5,7 +5,9 @@
 
 Each tier of roles.json beside this file has a command that runs it, the report
 that command writes (Jest's or Vitest's JSON, or JUnit XML), and the option its
-runner takes a title filter with. What the runner prints is kept back.
+runner takes a title filter with. The filter goes at the command's end, or where
+the command has "{filter}", for a runner that takes no option after its files.
+What the runner prints is kept back.
 
 A developer sees each acceptance test's title and status and, for a failure, its
 kind: not implemented, wrong result, error or timeout. They see the messages of
@@ -39,7 +41,10 @@ COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 # A stack frame of JavaScript, Java or C#, or a line of a code frame.
 FRAME = re.compile(
     r"\s+at (?:.+ \((?:.*:\d+|<anonymous>|native(?: code)?|index \d+)\)|[\w.$<>`\[\]]+\(.*\)"
-    r"|(?:async )?\S*[/\\]\S*:\d+|node:\S+|<anonymous>|.+ in .+:line \d+)\s*"
+    r"|(?:async )?\S*[/\\]\S*:\d+|node:\S+|<anonymous>|.+ in .+:line \d+)\s*\{?\s*"
+    # What Node's own runner wraps each failure in.
+    r"|\[?Error \[ERR_TEST_FAILURE\]: .*|\s+generatedMessage: .*|\s+failureType: .*"
+    r"|\s+code: 'ERR_(?:TEST_FAILURE|ASSERTION)',?"
     r"|\s*\u276f .+|\s*\.{3} \d+ more\s*|\S*@\S+:\d+:\d+"
     r"|\s*>?\s*\d+ ?\|.*|\s+\|[\s^~]*")
 PYTEST = re.compile(r"E(?! *\+  (?:where|and) )(?: {2,}|$)")
@@ -58,6 +63,7 @@ class Outcome(NamedTuple):
     status: str       # PASS, FAIL or SKIP
     message: str
     files: tuple[str, ...]
+    full: str = ""    # the title with its groups', which a filter may match
 
 
 def kind(message: str) -> str:
@@ -102,13 +108,18 @@ def read_jest(report: dict) -> list[Outcome]:
         for test in suite["assertionResults"]:
             status = {"passed": "PASS", "failed": "FAIL"}.get(test["status"], "SKIP")
             found.append(Outcome(test["title"], status,
-                                 "\n".join(test.get("failureMessages") or []), files))
+                                 "\n".join(test.get("failureMessages") or []), files,
+                                 test.get("fullName") or test["title"]))
     return found
 
 
 def read_junit(text: str) -> list[Outcome]:
     found = []
-    for suite in ElementTree.fromstring(text).iter("testsuite"):
+
+    def read(suite: ElementTree.Element, groups: str) -> None:
+        """A suite's tests, and its suites': Node's runner puts a test in no suite."""
+        for inner in suite.findall("testsuite"):
+            read(inner, f"{groups} {inner.get('name', '')}")
         for case in suite.findall("testcase"):
             problem = case.find("failure")
             problem = case.find("error") if problem is None else problem
@@ -117,8 +128,26 @@ def read_junit(text: str) -> list[Outcome]:
             message = "" if problem is None else "\n".join(
                 filter(None, (problem.get("message"), problem.text)))
             files = tuple(filter(None, (case.get("file"), suite.get("file"), case.get("classname"))))
-            found.append(Outcome(case.get("name", ""), status, message, files))
+            title = case.get("name", "")
+            if title and (ROOT / title).is_file():  # Node names a file as a test of its own
+                if status == "FAIL":
+                    found.append(Outcome("", status, message, (title,)))
+                continue
+            found.append(Outcome(title, status, message, files,
+                                 f"{groups} {title}\n{case.get('classname', '')} {title}"))
+
+    read(ElementTree.fromstring(text), "")
     return found
+
+
+def ignored(outcomes: list[Outcome], grep: str) -> bool:
+    """Whether a test ran that the filter does not match, so far as this can tell."""
+    try:
+        pattern = re.compile(grep, re.I)
+    except re.error:
+        return False  # a runner's own syntax
+    return any(outcome.title and outcome.status != "SKIP" and not pattern.search(outcome.full)
+               for outcome in outcomes)
 
 
 def is_own(outcome: Outcome, acceptance: list[str]) -> bool:
@@ -136,7 +165,11 @@ def run_tier(tier: dict, grep: str | None) -> tuple[list[Outcome], int]:
     """Each test's outcome, and the runner's own status. Raises when it did not run."""
     report = ROOT / tier["report"]
     report.unlink(missing_ok=True)  # an old report is not this run's
-    command = [*tier["command"], *([tier["filter"], grep] if grep else [])]
+    report.parent.mkdir(parents=True, exist_ok=True)  # git keeps no empty folder, and Node makes none
+    title = [tier["filter"], grep] if grep else []
+    command = list(tier["command"])
+    at = command.index("{filter}") if "{filter}" in command else len(command)
+    command[at:at + 1] = title
     status = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
     if not report.is_file():
@@ -187,6 +220,9 @@ def main() -> int:
         if not outcomes:
             print(f"NO TEST {name}")
             continue
+        if args.grep and ignored(outcomes, args.grep):
+            print(f"NOT FILTERED {name}: its runner ran tests the pattern does not match. Its "
+                  'command in roles.json may need "{filter}" before its files')
         for outcome in outcomes:
             counts[outcome.status] += 1
             show(name, outcome, args.view[0] == "tester"
