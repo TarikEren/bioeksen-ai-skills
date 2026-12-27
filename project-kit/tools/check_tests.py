@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Check that every feat and fix commit changes a test, per sds-testing.
 
-    python check_tests.py --range A..B
+    python check_tests.py --range A..B [--main origin/main]
 
 Every non-merge feat or fix commit in the range must add to at least one test
-path something that can prove a behaviour, or carry a Test-Exempt trailer in its final paragraph naming one of the
-exemptions sds-testing lists. Other types are not checked: a refactor keeps
+path something that can prove a behaviour, or carry a Test-Exempt trailer in
+its final paragraph naming one of the exemptions sds-testing lists, and change
+only what that exemption covers (exemptions.py). The acceptance exemption needs
+the unit's tests in an earlier test commit: of the range or, given --main, of
+the branch since it left main. Other types are not checked: a refactor keeps
 its tests green rather than adding one, and a docs commit has nothing to test.
 
 Deleting or moving a test adds nothing, and neither does a comment, whitespace,
-or a JavaScript or TypeScript test that sds-testing's scan_tests.py finds
+or a JavaScript, TypeScript or Python test that sds-testing's scan_tests.py finds
 skipped, expected to fail, or without a real assertion. Whether what was added
 does prove the behaviour is the review's to say: this check cannot.
 
@@ -38,6 +41,7 @@ from pathlib import Path
 
 from change_id import repo_root
 from commit_msg import SUBJECT, TEST_EXEMPTIONS, TESTED_TYPES, clean, paragraphs
+from exemptions import earlier_on_branch, git, refusal
 from units import predates_monorepo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugins" / "bioeksen-sds"
@@ -89,11 +93,6 @@ def exemption(message: str) -> str | None:
     return None
 
 
-def git(root: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
-                          check=True).stdout
-
-
 def changes(root: Path, sha: str) -> list[tuple[str | None, str | None]]:
     """Each path a commit changes, as (before, after): None before for a file it
     adds, and after for one it deletes. A moved file has both, under two names."""
@@ -126,9 +125,23 @@ def adds_proof(root: Path, sha: str, before: str | None, after: str) -> bool:
     return bool(lines[0] - lines[1])
 
 
-def findings(root: Path, revisions: str) -> tuple[list[str], list[str], int]:
+def proves(root: Path, sha: str, changed, patterns) -> bool:
+    """Whether a commit adds to a test path something that can prove a behaviour."""
+    return any(after and is_test(after, patterns) and adds_proof(root, sha, before, after)
+               for before, after in changed)
+
+
+def is_test_commit(root: Path, sha: str, patterns) -> bool:
+    parsed = SUBJECT.match(git(root, "log", "-1", "--format=%s", sha).strip())
+    return bool(parsed and parsed["type"] == "test"
+                and proves(root, sha, changes(root, sha), patterns))
+
+
+def findings(root: Path, revisions: str,
+             main: str | None = None) -> tuple[list[str], list[str], int]:
     """(failures, notices, commits checked) for the non-merge commits in range."""
     patterns = read_patterns(root)
+    start = revisions.partition("..")[0] if ".." in revisions else None
     log = git(root, "log", "--no-merges", "--format=%H%x00%B%x1e", revisions)
     failures: list[str] = []
     notices: list[str] = []
@@ -146,12 +159,20 @@ def findings(root: Path, revisions: str) -> tuple[list[str], list[str], int]:
         parsed = SUBJECT.match(subject)
         if not parsed or parsed["type"] not in TESTED_TYPES:
             continue
-        if exemption(body):
+        claimed = exemption(body)
+        if claimed:
+            why, look = refusal(root, sha, claimed, changed, lambda: any(
+                is_test_commit(root, earlier, patterns)
+                for earlier in earlier_on_branch(root, sha, start, main)))
+            notices += [f"{sha[:10]} is Test-Exempt: {claimed} and {thing}: {subject}"
+                        for thing in look]
+            if why:
+                failures.append(f"{sha[:10]} {subject}: Test-Exempt: {claimed} does not hold: "
+                                f"{why} (see sds-testing)")
             continue
         tests = [pair for pair in changed
                  if any(path and is_test(path, patterns) for path in pair)]
-        if any(after and is_test(after, patterns) and adds_proof(root, sha, before, after)
-               for before, after in tests):
+        if proves(root, sha, changed, patterns):
             continue
         problem = ("its test changes add nothing that can prove a behaviour" if tests
                    else "changes no test")
@@ -165,10 +186,13 @@ def main(argv: list[str] | None = None) -> int:
                                                  "change a test.")
     parser.add_argument("--range", required=True, metavar="A..B",
                         help="the revision range to check")
+    parser.add_argument("--main", metavar="REF",
+                        help="the main branch, so that a unit's acceptance tests are found on "
+                             "its branch before the range too")
     parser.add_argument("--root", type=Path,
                         help="repository root (default: the enclosing git repository)")
     args = parser.parse_args(argv)
-    failures, notices, checked = findings(args.root or repo_root(Path.cwd()), args.range)
+    failures, notices, checked = findings(args.root or repo_root(Path.cwd()), args.range, args.main)
     for notice in notices:
         print(f"note: {notice}")
     for failure in failures:

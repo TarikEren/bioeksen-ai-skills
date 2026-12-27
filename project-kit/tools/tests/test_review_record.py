@@ -1,0 +1,166 @@
+"""sds-reviewing's review_record.py: review ids, proofs and what blocks a stage."""
+import importlib.util
+import io
+import re
+import shutil
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+SKILLS = Path(__file__).resolve().parents[3] / "plugins" / "bioeksen-sds" / "skills"
+SCRIPT = SKILLS / "sds-reviewing" / "scripts" / "review_record.py"
+EXAMPLE = SKILLS / "sds-planning" / "references" / "example"
+DUE_B0 = ("FND-01.AC1", "FND-01.AC2", "FND-02.AC1", "FND-02.AC2")
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("sds_review_record", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class RecordTest(unittest.TestCase):
+    def setUp(self):
+        self.module = load()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        shutil.copytree(EXAMPLE, self.root / "specs")
+        self.write("src/rule.ts", "if (a) refuse();\n")
+        self.write("tests/a.test.ts", "".join(
+            f'it("{ref}: a rule", () => {{ expect(f()).toBe(1); }});\n' for ref in DUE_B0))
+        self.readme()
+        self.prove(*DUE_B0)
+
+    def write(self, name: str, text: str) -> None:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def readme(self, *rows: str) -> None:
+        self.write("record/README.md", "## Status at a glance\n\n| ID | Title | Severity | Status |"
+                                       "\n|---|---|---|---|\n" + "".join(f"{r}\n" for r in rows))
+
+    def run_script(self, *args: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            status = self.module.main([*args, "--root", str(self.root)])
+        return status, out.getvalue()
+
+    def fingerprint(self, criterion: str) -> str:
+        status, out = self.run_script("fingerprint", "--specs", str(self.root / "specs"),
+                                      "--criterion", criterion, "tests/a.test.ts", "src/rule.ts")
+        self.assertEqual(status, 0, out)
+        return out.strip()
+
+    def prove(self, *criteria: str) -> None:
+        rows = "".join(f"| {ref}: a rule | `src/rule.ts`, `f` | the check removed | `abc`, review 1 "
+                       f"| {self.fingerprint(ref)} |\n" for ref in criteria)
+        self.write("record/proofs.md", "| Test | Rule at | Broken by | Proven at | Holds while |\n"
+                                       "|---|---|---|---|---|\n" + rows)
+
+    def check(self, *args: str) -> tuple[int, str]:
+        return self.run_script("check", "--specs", str(self.root / "specs"),
+                               "--record", str(self.root / "record"), *args)
+
+    def assertBlocked(self, *expected: str, args: tuple[str, ...] = ()) -> None:
+        status, out = self.check(*args)
+        self.assertEqual(status, 1, out)
+        for part in expected:
+            self.assertIn(part, out)
+
+    def test_every_proof_stands(self):
+        status, out = self.check("--stage", "B0", "--tests", str(self.root / "tests"))
+        self.assertEqual(status, 0, out)
+
+    def test_a_due_criterion_with_no_proof(self):
+        self.prove(*DUE_B0[1:])
+        self.assertBlocked(DUE_B0[0], "no proof", args=("--stage", "B0"))
+        self.assertEqual(self.check()[0], 0)
+
+    def test_an_earlier_stages_criteria_are_not_asked_for_again(self):
+        self.prove()
+        status, out = self.check("--stage", "B1")
+        self.assertEqual(status, 1, out)
+        self.assertIn("WID-10.AC1", out)
+        self.assertNotIn("FND-01.AC1", out)
+
+    def test_a_criterion_the_user_accepted_unproven_is_said_and_does_not_block(self):
+        self.prove(*DUE_B0[1:])
+        status, out = self.check("--stage", "B0", "--accepted", DUE_B0[0])
+        self.assertEqual(status, 0, out)
+        self.assertIn(f"{DUE_B0[0]} is accepted without a proof", out)
+
+    def test_a_second_test_of_a_criterion_needs_its_own_proof(self):
+        self.write("tests/b.test.ts", 'it("FND-01.AC1: another", () => { expect(f()).toBe(1); });')
+        self.assertBlocked("FND-01.AC1: another", args=(
+            "--stage", "B0", "--tests", str(self.root / "tests")))
+
+    def test_a_changed_or_deleted_file_ends_the_proofs_that_name_it(self):
+        self.write("src/rule.ts", "if (b) refuse();\n")
+        self.assertBlocked("FND-01.AC1", "src/rule.ts")
+        (self.root / "src/rule.ts").unlink()
+        self.assertBlocked("src/rule.ts")
+
+    def test_line_endings_do_not_end_a_proof(self):
+        (self.root / "src/rule.ts").write_bytes(b"if (a) refuse();\r\n")
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_changed_criterion_ends_its_own_proof_alone(self):
+        path = self.root / "specs/foundation.md"
+        path = path if path.exists() else next(
+            p for p in (self.root / "specs").glob("*.md") if "### FND-01" in p.read_text("utf-8"))
+        text = path.read_text(encoding="utf-8")
+        item = text.index("### FND-01")
+        at = text.index("- **AC1.**", item) + len("- **AC1.**")
+        path.write_text(text[:at] + " Changed." + text[at:], encoding="utf-8")
+        status, out = self.check()
+        self.assertEqual(status, 1, out)
+        self.assertIn("FND-01.AC1", out)
+        self.assertNotIn("FND-01.AC2", out)
+
+    def test_a_row_without_fingerprints_does_not_stand(self):
+        self.write("record/proofs.md", "| Test | Rule at | Broken by | Proven at |\n|---|---|---|---|"
+                                       "\n| FND-01.AC1: a rule | `x` | y | `abc`, review 1 |\n")
+        self.assertBlocked("FND-01.AC1", "names no file")
+
+    def test_an_open_major_finding_blocks(self):
+        for severity in ("Critical", "Major"):
+            self.readme(f"| [CR-a1b2c3-1](x) | a hole | {severity} | **Open** — found in review 1 |")
+            self.assertBlocked("CR-a1b2c3-1", severity)
+
+    def test_a_minor_or_a_closed_finding_does_not_block(self):
+        self.readme("| CR-a1b2c3-1 | a | Minor | **Open** |", "| CR-a1b2c3-2 | b | Major | Fixed (x) |",
+                    "| CR-a1b2c3-3 | c | Major | Won't fix (x) |")
+        status, out = self.check()
+        self.assertEqual(status, 0, out)
+
+    def test_an_id_two_findings_share(self):
+        self.readme("| R-001 | a | Minor | Fixed (x) |")
+        self.write("record/review_1.md", "### R-001 — a\n")
+        self.write("record/fixed_review_2.md", "### R-001 — b\n")
+        self.assertBlocked("R-001", "review_1.md", "fixed_review_2.md")
+
+    def test_a_finding_a_merge_dropped_from_the_readme(self):
+        self.write("record/review_a1b2c3.md", "### CR-a1b2c3-1 — a\n")
+        self.assertBlocked("CR-a1b2c3-1", "Status at a glance")
+
+    def test_a_new_review_gets_an_id_no_branch_can_take_by_counting(self):
+        ids = {self.run_script("new", "--record", str(self.root / "record"))[1].strip()
+               for _ in range(20)}
+        self.assertGreater(len(ids), 15)
+        for review in ids:
+            self.assertTrue(re.fullmatch(r"[0-9a-f]{6}", review), review)
+
+    def test_a_record_or_a_specification_that_is_missing_is_not_run(self):
+        for args in (("--record", str(self.root / "nowhere"), "--specs", str(self.root / "specs")),
+                     ("--record", str(self.root / "record"), "--specs", str(self.root / "nowhere"))):
+            status, out = self.run_script("check", *args)
+            self.assertEqual(status, 2, out)
+            self.assertIn("NOT RUN", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

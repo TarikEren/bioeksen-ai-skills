@@ -4,17 +4,22 @@
     python scan_tests.py PATH [PATH ...]
 
 It reads JavaScript and TypeScript tests written with it() or test(), as Jest,
-Vitest and Playwright take them, and reports each one that:
+Vitest and Playwright take them, and Python tests named test_..., as pytest and
+unittest take them. It reports each one that:
 
 - is skipped: .skip, .todo, .fixme, xit, a skipped describe, or test.skip()
-  called with no condition in its body;
+  called with no condition in its body; in Python, a skip mark or decorator on
+  the test, its class or its module, or a skip as a statement of its body;
 - has no assertion: nothing in its body calls a function named expect... or
-  assert..., so a project's own assertion helpers take one of those names;
-- asserts only on literals, as expect(true).toBe(true) does;
+  assert..., so a project's own assertion helpers take one of those names. In
+  Python, an assert statement, pytest.raises() and a function of the same file
+  that asserts count too;
+- asserts only on literals, as expect(true).toBe(true) and assert True do;
 - is focused with .only, which keeps every other test from running.
 
 A test marked expected to fail is a known defect, and is not reported. A test
-whose body is a function defined elsewhere is not judged.
+whose body is a function defined elsewhere is not judged. A Python test's title
+is its docstring, or its name when it has none.
 
 A clean scan is not evidence that a test proves its rule. That takes breaking
 the rule, per **A test that cannot fail proves nothing** in
@@ -28,8 +33,10 @@ when a path does not exist or holds no test it can read.
 from __future__ import annotations
 
 import argparse
+import ast
 import re
 import sys
+import unittest
 from pathlib import Path
 from typing import NamedTuple
 
@@ -38,7 +45,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sds-project" / "sc
 from check_comments import (  # noqa: E402 - the path above has to be set first
     C_LIKE, NAMES, SKIPPED_DIRS, SUFFIXES, Syntax)
 
-READABLE = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
+READABLE = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py"}
+# A project's own helper may act on the literals it is given; unittest's own only compare them.
+UNITTEST_ASSERTIONS = {name for name in dir(unittest.TestCase) if name.startswith("assert")}
+PYTEST_ASSERTIONS = {"pytest.raises", "pytest.warns", "pytest.deprecated_call", "pytest.fail"}
 EXPECTED_TO_FAIL = "is expected to fail"
 CALL = re.compile(r"(?<![\w.$])(it|test|describe|suite|xit|xtest|xdescribe|fit|fdescribe)"
                   r"(?=\s*[.(`])")
@@ -65,6 +75,8 @@ class Test(NamedTuple):
     end: int
     focused: bool
     why: str | None      # why it proves nothing; None when nothing shows that
+    # In Python, the module and class, and the function: a report names no docstring.
+    runner: tuple[str, str] | None = None
 
 
 def syntax_of(path: str) -> Syntax | None:
@@ -179,8 +191,97 @@ def judge(code: str, modifiers: set[str], in_skipped: bool) -> str | None:
     return EXPECTED_TO_FAIL if (modifiers | in_body) & FAILS else None
 
 
-def read_tests(text: str) -> list[Test]:
-    """Every it() and test() call of a JavaScript or TypeScript source."""
+def called(node: ast.AST) -> str:
+    """The dotted name a call, a decorator or a mark goes by."""
+    if isinstance(node, ast.Call):
+        node = node.func
+    if isinstance(node, ast.Attribute):
+        return f"{called(node.value)}.{node.attr}"
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def is_literal(node: ast.AST) -> bool:
+    """Whether an expression names nothing, so that it always gives the same value."""
+    return not any(isinstance(part, (ast.Name, ast.Call, ast.Attribute))
+                   for part in ast.walk(node))
+
+
+def python_assertions(function: ast.AST, helpers: set[str]) -> list[bool]:
+    """Each assertion of a function: whether it asserts only on literals."""
+    found = []
+    for node in ast.walk(function):
+        if isinstance(node, ast.Assert):
+            found.append(is_literal(node.test))
+        elif isinstance(node, ast.Call):
+            name = called(node).rsplit(".", 1)[-1]
+            if name in UNITTEST_ASSERTIONS and name not in helpers:
+                found.append(bool(node.args) and all(map(is_literal, node.args)))
+            elif (name.lower().startswith(("assert", "expect")) or name in helpers
+                  or called(node) in PYTEST_ASSERTIONS):
+                found.append(False)
+    return found
+
+
+def judge_python(function: ast.AST, marks: list[ast.AST], helpers: set[str]) -> str | None:
+    names = {called(mark).rsplit(".", 1)[-1] for mark in marks}
+    statements = {called(statement.value).rsplit(".", 1)[-1] for statement in function.body
+                  if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call)}
+    if "skip" in names or statements & {"skip", "skipTest"}:
+        return "is skipped"
+    assertions = python_assertions(function, helpers)
+    if not assertions:
+        return "has no assertion"
+    if all(assertions):
+        return "asserts only on a literal"
+    return EXPECTED_TO_FAIL if names & {"xfail", "expectedFailure"} else None
+
+
+def read_python_tests(text: str, path: str) -> list[Test]:
+    """Every test function of a Python source; none when it does not parse."""
+    try:
+        module = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return []
+    starts = [0]
+    for line in text.split("\n"):
+        starts.append(starts[-1] + len(line) + 1)
+    functions = [node for node in ast.walk(module)
+                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    helpers: set[str] = set()
+    while True:  # a helper may assert through another helper
+        found = {node.name for node in functions if python_assertions(node, helpers)}
+        if found <= helpers:
+            break
+        helpers |= found
+    tests: list[Test] = []
+
+    def visit(body: list[ast.stmt], marks: list[ast.AST], scope: str) -> None:
+        for node in body:
+            if isinstance(node, ast.Assign) and any(
+                    isinstance(target, ast.Name) and target.id == "pytestmark"
+                    for target in node.targets):
+                marks = marks + (node.value.elts if isinstance(node.value, (ast.List, ast.Tuple))
+                                 else [node.value])
+        for node in body:
+            if isinstance(node, ast.ClassDef):
+                visit(node.body, marks + node.decorator_list, f"{scope}.{node.name}")
+            elif (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                  and node.name.startswith("test")):
+                first = min([node.lineno, *(mark.lineno for mark in node.decorator_list)])
+                tests.append(Test(ast.get_docstring(node) or node.name, node.lineno,
+                                  starts[first - 1], min(starts[node.end_lineno], len(text)),
+                                  False, judge_python(node, marks + node.decorator_list, helpers),
+                                  (scope, node.name)))
+
+    visit(module.body, [], Path(path).stem)
+    return tests
+
+
+def read_tests(text: str, path: str = "") -> list[Test]:
+    """Every test of a source, in the language its path names: Python, or else
+    each it() and test() call of JavaScript or TypeScript."""
+    if path.endswith(".py"):
+        return read_python_tests(text, path)
     bare, code = blank(text)
     tests: list[Test] = []
     skipped: list[tuple[int, int]] = []
@@ -227,7 +328,7 @@ def substance(path: str, text: str) -> list[str]:
     syntax = syntax_of(path)
     bare = blank(text, syntax)[0] if syntax else text
     if Path(path).suffix.lower() in READABLE:
-        for test in read_tests(text):
+        for test in read_tests(text, path):
             if test.why:
                 bare = (bare[:test.start] + re.sub(r"[^\n]", " ", bare[test.start:test.end])
                         + bare[test.end:])
@@ -254,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
     count = reported = 0
     for path in source_files(args.paths):
         try:
-            tests = read_tests(path.read_text(encoding="utf-8"))
+            tests = read_tests(path.read_text(encoding="utf-8"), str(path))
         except (OSError, UnicodeDecodeError) as error:
             print(f"NOT RUN - cannot read {path}: {error}")
             return 2
@@ -266,7 +367,7 @@ def main(argv: list[str] | None = None) -> int:
                 reported += 1
                 print(f"{path}:{test.line}: \"{test.title}\" {' and '.join(reasons)}")
     if not count:
-        print("NOT RUN - the paths hold no JavaScript or TypeScript test")
+        print("NOT RUN - the paths hold no JavaScript, TypeScript or Python test")
         return 2
     print(f"{'FAIL' if reported else 'OK'} - {reported} of {count} tests cannot prove anything "
           "as written")

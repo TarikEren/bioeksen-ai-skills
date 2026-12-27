@@ -255,7 +255,10 @@ exact YAML and the reason; you never edit the CI definition.
   pull request: one `Change-Id` per commit, carrying the id `sds-commit` gives
   it, and in a monorepo exactly the `Affects:` and `Changes-Package:` trailers
   its paths give it; and a test or a `Test-Exempt:` trailer on every `feat`
-  and `fix` (`sds-testing`). It runs the kit at the release
+  and `fix` (`sds-testing`). It also scans the changed test files for tests that
+  cannot prove anything, and checks the specification: every criterion a test
+  cites exists, and every one due before the current stage has a test. A
+  project that keeps its specification elsewhere passes `--specs`. It runs the kit at the release
   `.claude/settings.json` pins, checked out of `bioeksen-ai-skills` at that
   tag, as `KIT_REPOSITORY` and `KIT_REF` in the kit's CI file name it, with
   `BIOEKSEN_SDS_READ_TOKEN` when the repository is private. A runner whose

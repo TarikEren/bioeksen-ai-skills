@@ -15,7 +15,7 @@ again. `SKILL.md` § 2 says when this applies; this file is how.
 ## Where the diff starts
 
 Take the **Base** of your own last completed review of this branch, from the
-review log: the commit that review read up to. Each reviewer uses its own log,
+review log, whose **Branch** column says which rows are this branch's: the commit that review read up to. Each reviewer uses its own log,
 never the other's, because the two read different parts of a change.
 
 ```bash
@@ -75,22 +75,24 @@ these holds:
 Otherwise its proof stands, and it is not reviewed again. A developer's own test
 is reviewed only when it is itself in the diff.
 
-Measure the changes from the proof's own commit, not from the last review:
+A proof's row names the criterion and every file it depends on, each with a hash
+of what it said when the test went red. The check compares them with what they
+say now, and lists each proof that no longer holds:
 
 ```bash
-git diff --name-only <proven-at>
+python ${CLAUDE_SKILL_DIR}/scripts/review_record.py check --specs <specs> --record <record>
 ```
 
-That holds after a rebase and after a merge from main, whose changes are
-reviewed elsewhere but can still make a proof here stale. When git no longer
-has that commit, prove the test again.
+It compares content, not commits. A rebase merge or a squash replaces every
+commit of a branch, so a proof tied to a commit's hash would be lost with it,
+and a change that came in from main would not show.
 
 When you cannot tell whether a change reaches a rule, prove the test: that
 costs one run.
 
 The third and fourth rows matter most, because the test itself is not in the
-diff. For each changed product file, look up its path under **Rule at**; for
-each changed criterion or decision, look up the criteria it reaches.
+diff. The check sees only the files a row names, so read the diff for a change
+that reaches a rule another way, such as a new check in front of every endpoint.
 
 A test whose criterion was removed is a finding: it now asserts what nobody
 asks for. Take a deleted test's row out of the file, and check that its
@@ -105,7 +107,21 @@ criterion is still covered.
 | Test | The criterion id and title, as in the test |
 | Rule at | The path and symbol of the rule that was broken |
 | Broken by | What was changed, in a few words |
-| Proven at | The commit the test went red at, and the review |
+| Proven at | The commit the test went red at, and the review. For a reader: nothing is measured from it |
+| Holds while | The criterion, and each file the proof depends on, with its hash |
+
+`scripts/review_record.py` prints the last cell, given the criterion and the files:
+
+```bash
+python ${CLAUDE_SKILL_DIR}/scripts/review_record.py fingerprint --specs <specs> \
+  --criterion WID-20.AC2 tests/widgets.test.ts tests/helpers/users.ts src/widgets/approve.ts
+```
+
+Name the test's file, each helper, fixture, fake and setup file it uses, the
+file holding the rule, and each file its path runs through before and after the
+rule. The criterion's hash covers the criterion, its item's rules and the
+decisions they cite, and not the item's other criteria. A file left out is a
+change nobody will see.
 
 - **Write a row only for a test you saw go red.** One you could not prove is
   under *Not verified*, and has no row.
@@ -117,7 +133,8 @@ criterion is still covered.
   its titles are theirs to know, but where a rule lives is the code's side, and
   how a test is broken is the test's.
 
-A project adopting this starts with an empty file. An old test with no row is
+A row written without that cell does not hold, and its test is proven again when
+a review next reaches it. A project adopting this starts with an empty file. An old test with no row is
 proven when a change reaches it or its criterion's code, and otherwise at the
 first full check.
 

@@ -16,6 +16,7 @@ generated project runs to stay on them.
    | File | Does |
    |------|------|
    | `.claude/settings.json` | Registers this marketplace and enables `bioeksen-sds`, pinned to a release, so the skills load for anyone who trusts the project folder |
+   | `.claude/roles/` | Keeps the developer and the tester on their own side, per **The role controls** below |
    | `CLAUDE.md` | Tells an assistant where the id lives, which skills govern the project, and which checks to run. The project appends its own notes |
    | `.githooks/commit-msg` | Checks each commit message locally, and mints its `Change-Id:` |
 
@@ -24,8 +25,8 @@ generated project runs to stay on them.
    repository, and where CI checks it out too.
 4. **Copies the CI file for the project's git provider**, once the
    `sds-project` skill has recorded it: `ci/github/.github/workflows/bioeksen.yml`
-   or `ci/gitlab/.gitlab-ci.yml`. Each runs the commit, test and release note
-   checks on the `ci` runner, from a checkout of this repository at the pinned
+   or `ci/gitlab/.gitlab-ci.yml`. Each runs the commit, test, specification
+   and release note checks on the `ci` runner, from a checkout of this repository at the pinned
    release, with a marked place for the conformance check. A generator that
    does not know the provider copies neither, and the assistant asks.
 5. **MAY write `.bioeksen/test-paths`**, one glob per line, when the project's
@@ -48,6 +49,41 @@ instead.
 Nor this repository's own `CLAUDE.md`, `.gitattributes` or
 `scripts/check_invariants.py`. They describe editing the specifications, not
 building a service.
+
+## The role controls
+
+`sds-testing` and `sds-reviewing` have a developer who never sees the
+acceptance tests, a tester who never sees the code, and a review record neither
+reads. `template/.claude/roles/` is what holds a role to that:
+
+| File | Does |
+|------|------|
+| `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, every command but its own, and starting another agent |
+| `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them |
+| `roles.json` | The project's to fill in: each role's agent names, hidden paths and commands, the acceptance paths, and the test tiers |
+
+To set it up:
+
+1. Name the project's agents, paths and commands in `roles.json`. An agent it
+   does not name is not restricted.
+2. Give each tier its command, report and filter option, e.g.
+   `{"unit": {"command": ["pnpm", "exec", "jest", "--json",
+   "--outputFile=.test-results/unit.json"], "report":
+   ".test-results/unit.json", "filter": "--testNamePattern"}}`.
+3. Add the two scripts the roles run: `test:results` as
+   `python3 .claude/roles/test_results.py --view developer`, and
+   `test:results:tester` with `--view tester`.
+4. As each role, try to read a file of the other side, and see it refused.
+
+A project whose scaffold already ships a hook and a results script keeps those,
+and leaves this folder out.
+
+**What it does not bound.** The guard bounds the tools an agent calls, not the
+code it writes: a developer's own unit test could still open an acceptance test
+when it runs. The review looks for that, and a checkout without the other
+side's files prevents it. The hook blocks a call when it fails to start only
+from Claude Code 2.1.295 on; on an earlier version, a machine without Python
+runs unguarded.
 
 ## Pinning
 
@@ -81,7 +117,8 @@ If this repository is private:
 | `tools/change_id.py` | Prints a new `Change-Id` from `.bioeksen/software-id`, through the `sds-commit` skill's own `mint_change_id.py` | The standard library |
 | `tools/commit_msg.py --hook FILE` | Checks one message as a commit-msg hook, minting a missing `Change-Id` | The standard library |
 | `tools/commit_msg.py --range A..B` | Checks every non-merge commit in a range | The standard library |
-| `tools/check_tests.py --range A..B` | Checks that every `feat` and `fix` commit in a range adds something to a test that can prove a behaviour, or names its exemption in a `Test-Exempt:` trailer, per `sds-testing`. A deleted or moved test, a comment, and a skipped or assertion-free JavaScript or TypeScript test do not count. Test paths come from `.bioeksen/test-paths` at the checkout, or a built-in list | The standard library |
+| `tools/check_tests.py --range A..B [--main REF]` | Checks that every `feat` and `fix` commit in a range adds something to a test that can prove a behaviour, or names its exemption in a `Test-Exempt:` trailer, per `sds-testing`. A deleted or moved test, a comment, and a skipped or assertion-free JavaScript, TypeScript or Python test do not count. An exemption fails when the commit changes more than it covers. `--main` names the main branch, so that a unit's acceptance tests are found on its branch before the range. Test paths come from `.bioeksen/test-paths` at the checkout, or a built-in list | The standard library |
+| `tools/check_project.py --range A..B` | Scans the test files a range changes for skipped, focused and assertion-free tests, and checks each service's specification and what the tests cite, up to the stage before the stage plan's. A service with no specification yet is reported as not checked. `--specs` names another place for it | The standard library |
 | `tools/check_release_note.py VERSION` | Checks a release note against its range, after its commit and before the tag. In a monorepo it takes the unit's tag, e.g. `bio-inventory/v2.4.0` | The standard library |
 | `tools/units.py` | Release units as of a commit already made, for the checks above: the same attribution the mint script gives a staged change | The standard library |
 | `conformance/check_service.py --base-url URL` | Checks a running instance's standard endpoints against `openapi.yaml`. It runs the `sds-testing` skill's own `scripts/check_service.py`, which an installed plugin carries, so an assistant runs the same check without this repository | `requirements.txt` |

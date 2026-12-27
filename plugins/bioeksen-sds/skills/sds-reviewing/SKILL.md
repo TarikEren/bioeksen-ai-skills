@@ -30,6 +30,8 @@ The keywords MUST, SHOULD and MAY are used as in RFC 2119.
   one, and which tests it proves again.
 - `references/feedback.md` — what of a finding the developer or the tester is
   told, and what is kept from them.
+- `${CLAUDE_SKILL_DIR}/scripts/review_record.py` — gives a review its id, prints
+  a proof's fingerprint, and checks what in a record blocks a stage.
 - `references/record-templates.md` — skeletons for a project that has no
   review record yet.
 - `references/nextjs.md` — how an app scaffolded from the nextjs template
@@ -418,19 +420,29 @@ yet, start this one, created per **Documents** in `sds-project/SKILL.md`; the
 skeletons are in
 [`references/record-templates.md`](references/record-templates.md).
 
-`<record>` is the reviewer's own folder. Each reviewer has one, with its own
-review numbering, so that two reviewers working in parallel never write the
-same file or take the same number.
+`<record>` is the reviewer's own folder. Each reviewer has one, so that two
+working in parallel never write the same file. A review is named by an id,
+`<review>` below, never by the next free number: two branches reviewed at once
+would both take it, and an id is never renumbered. The script gives one:
+
+```bash
+python ${CLAUDE_SKILL_DIR}/scripts/review_record.py new --record <record>
+```
 
 | File | Holds |
 |---|---|
 | `<record>/README.md` | The rules, the review log, the status of every finding, coverage, tracked backlog entries, questions, test coverage gaps and strengths |
-| `<record>/review_N.md` | One review: its header, summary, findings, and the state of earlier findings it touched |
+| `<record>/review_<review>.md` | One review: its header, summary, findings, and the state of earlier findings it touched |
 | `<record>/proofs.md` | The last proof of each test, and where its rule is, per `references/diff-reviews.md` |
-| `<record>/fixed_review_N.md` | The same file, renamed once every finding in it is fixed |
+| `<record>/fixed_review_<review>.md` | The same file, renamed once every finding in it is fixed |
 
 If code cites findings through a single file name, keep that file as a pointer
 to the record.
+
+Whoever runs the loop commits the record with the branch it reviews, since a
+reviewer commits nothing. Where two branches both added rows to the README or
+the proofs file, the merge keeps the rows of both; `scripts/review_record.py check`
+reports an id two findings share, and a finding whose row was lost.
 
 Only reviewers and whoever runs the loop read the record, besides the user:
 whoever runs the loop gives each owner their finding's feedback, word for
@@ -438,17 +450,17 @@ word, and nothing else of it.
 
 ## 11. Findings
 
-- **IDs are `R-nnn`**, unless the project gives another format, taking the
-  next free number. When a project has two reviewers, each needs its
-  own prefix (the project names them, e.g. `CR-` and `DR-`), since code and
-  commits cite an ID without its folder; two who share one record MAY instead
-  both read it for the next free number just before writing. An ID is never
+- **IDs are `CR-<review>-n` for the code reviewer and `DR-<review>-n` for the
+  database reviewer**, unless the project gives another format: the review's id,
+  then the finding's number within it, e.g. `CR-4c1e90-2`. The prefix is there
+  because code and commits cite an ID without its folder. A finding recorded
+  earlier as `R-nnn` keeps its ID. An ID is never
   reused or renumbered, even after a fix. A rejected claim gets no ID.
 - **A finding lives in the file of the review that found it.** A later review
-  adds its notes inside the finding, as `- **Review N:** …`, so the finding
+  adds its notes inside the finding, as `- **Review <review>:** …`, so the finding
   reads whole in one place.
 - **Each finding has this shape:**
-  - a heading, `### R-nnn — <the defect, as a sentence>`;
+  - a heading, `### CR-<review>-n — <the defect, as a sentence>`;
   - a status line: status, severity, proposed rank if the project ranks its
     backlog, and the review that found it (and how, for example "the
     reviewer agent; confirmed");
@@ -458,7 +470,8 @@ word, and nothing else of it.
   - **Feedback:** what each owner was told, word for word.
 - **Status** is one of:
   - `Open`;
-  - `Fixed (<commit>)`;
+  - `Fixed (<Change-Id>)`, the fixing commit's, which a rebase keeps and a
+    commit's hash does not;
   - `Tracked (<backlog entry>)`;
   - `Won't fix (<reason>)`.
 
@@ -468,7 +481,8 @@ word, and nothing else of it.
 
 ## 12. The review file
 
-- **Header table:** `#`, date, scope, from, base commit, verdict. From is the
+- **Header table:** the review's id, date, branch, scope, from, base commit,
+  verdict. From is the
   commit the diff started at, or `full`. The scope says who
   reviewed (a person, an agent, a separate reviewer) and that every claim was
   checked before it was recorded.
@@ -488,7 +502,7 @@ For each review, update:
   `sds-ci/references/gitlab.md`.
 - **Coverage:** what was reviewed, and how.
 - **Questions:** new ones as `Open`. When the author answers, the status
-  becomes `Answered (review N):` and the decision.
+  becomes `Answered (review <review>):` and the decision.
 - **Test coverage gaps:** one row per missing test, with its status:
   - `Open`;
   - `Pinned in <commit>`, for an expected-to-fail test;
@@ -511,11 +525,11 @@ next reader will look:
 ## 15. Closing, citing and correcting
 
 - **Close a review** when every finding in it is `Fixed`: rename it
-  `<record>/fixed_review_N.md` and update every link to it. A finding that is
+  `<record>/fixed_review_<review>.md` and update every link to it. A finding that is
   `Tracked` or `Won't fix` keeps its review open.
 - **Cite findings by ID** in code, tests and commits, in the form the project
   uses. A commit that fixes a finding names it in its footer, as the issue
-  reference `sds-commit/SKILL.md` allows, e.g. `Refs: R-012`.
+  reference `sds-commit/SKILL.md` allows, e.g. `Refs: CR-4c1e90-2`.
 - **Do not rewrite the record.** Correct a factual error with a note saying
   what was wrong; never delete a finding.
 - **Check the links.** After every edit, every link and anchor in the record

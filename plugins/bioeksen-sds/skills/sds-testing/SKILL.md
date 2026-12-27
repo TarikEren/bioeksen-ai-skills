@@ -132,8 +132,20 @@ test nobody has seen fail.
 | `acceptance` | Under tests first, behaviour driven by its unit's acceptance tests, already on its branch, per **Acceptance tests** |
 
 These are the only exemptions. A commit relying on one names it with the
-trailer `sds-commit/SKILL.md` defines, so the claim is visible in review and
-checkable in CI.
+trailer `sds-commit/SKILL.md` defines, and CI holds it to what the commit
+changes. Without that, any feature would reach main untested under a label:
+
+- **`docs`**: only prose files change, and comments in code.
+- **`config`**: only configuration files change, and strings and numbers in
+  code. A value changed in code is listed for the review, which decides
+  whether it is configuration or a rule.
+- **`generated`**: a file marked as generated changes, by a header such as
+  `DO NOT EDIT` or by `linguist-generated` in `.gitattributes`, and no code
+  without that mark.
+- **`acceptance`**: the project's test order is `tests-first`, and an earlier
+  `test` commit on the unit's branch adds a test able to prove a behaviour.
+
+A commit that does more than its exemption covers is split, or carries a test.
 
 A spike is not an exemption. Spike code answers a question and is thrown away;
 it is never merged, and the real implementation starts again, in the
@@ -265,6 +277,10 @@ each of its criteria has an acceptance test that passes.
 - **The tester sees the failure messages of their own tests** through the same
   interface. Which view a role gets is set by the project, where the role cannot
   change it: never by an option the role passes.
+- **The project kit's template ships both controls**: a hook that refuses a
+  role the other side's files, and a results-only interface for any runner that
+  writes Jest or Vitest JSON or JUnit XML. A project without them has an
+  instruction, not a control, and MUST say so when it reports.
 
 ### Red for the right reason, against the skeleton
 
@@ -296,11 +312,38 @@ the order of the stage plan's tasks:
 2. Implement it, following **The cycle** for the developer's own tests.
 3. Run the acceptance tests that cite it, through the results-only interface,
    filtered by its id.
-4. If they still fail for the behaviour, go on implementing. If a test seems
-   wrong, report it under **Disputes** and never change it. If they cannot
+4. If they still fail for the behaviour, go on implementing, up to three
+   attempts, per **When a criterion does not close**. If a test seems wrong, report it under **Disputes** and never change it. If they cannot
    run, fix the environment first: a test that did not run proved nothing.
 5. When they pass, the criterion is closed. Run the whole suite before taking
    the next.
+
+### When a criterion does not close
+
+A developer who sees only `wrong result` cannot tell a mistake of theirs from a
+wrong test or an unclear criterion, so trying again without end finds nothing.
+An attempt is a change made to close a criterion, and a run of its tests after
+it. **After the third attempt that leaves the same test failing, the developer
+stops** and reports:
+
+- the criterion and the test's title, with the kind of failure of each attempt;
+- what they take the criterion to require, in their own words;
+- what each attempt changed.
+
+They then go on to the next criterion that does not depend on it. Whoever runs
+the loop gives the report to the reviewer, the one role that reads both sides,
+who finds which it is:
+
+| What is wrong | What follows |
+|---|---|
+| The code | Feedback to the developer, per `sds-reviewing/references/feedback.md` |
+| The test | Feedback to the tester. The developer is told only that the criterion is open again |
+| The criterion | A question to its owner, per `sds-planning/SKILL.md`. Neither side settles it |
+
+The developer then has three more attempts. When those fail too, it goes to
+the user, with the finding, who decides what more the developer may be told.
+The count belongs to whoever runs the loop, since a role that starts afresh
+does not remember its earlier attempts.
 
 ### Parallel worktrees
 
@@ -317,7 +360,8 @@ checks the database's name and the schema's.
 
 A developer who believes a test is wrong reports it by its title; whoever runs
 the loop passes it on. Re-read the requirement: fix the test if it is wrong, or
-say which source makes it right.
+say which source makes it right. A developer needs no proof to report one: three
+attempts that fail are enough (**When a criterion does not close**).
 
 ## Where the expected value comes from
 
@@ -579,7 +623,7 @@ without an assertion, or asserting only on a literal. Run it first:
 python ${CLAUDE_SKILL_DIR}/scripts/scan_tests.py tests e2e
 ```
 
-It reads JavaScript and TypeScript, and exits 0 when it reports none, 1 when it
+It reads JavaScript, TypeScript and Python, and exits 0 when it reports none, 1 when it
 reports one, and 2 when it found no test it can read. A clean scan is not
 proof.
 
