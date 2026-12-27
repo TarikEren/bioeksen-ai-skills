@@ -54,8 +54,8 @@ so, make it more general.
 
 ## When it is not enough
 
-Feedback this general will sometimes be misread. When a finding comes back open
-from a second review, do not make its feedback more specific. Whoever runs the
+Feedback this general will sometimes be misread. When a Critical or Major finding
+comes back open from a second review, do not make its feedback more specific. Whoever runs the
 loop takes it to the user, with the finding, and the user decides what more the
 role may be told. Often the criterion is what is unclear, and then it is the
 criterion that changes.

@@ -14,6 +14,9 @@ unittest take them. It reports each one that:
   assert..., so a project's own assertion helpers take one of those names. In
   Python, an assert statement, pytest.raises() and a function of the same file
   that asserts count too;
+- asserts only in a catch block, a .catch() or an except, which nothing runs
+  when nothing is thrown, unless the test fails there: a throw, a fail() or an
+  assertion in the try, an else that asserts, or expect.assertions(n);
 - asserts only on literals, as expect(true).toBe(true) and assert True do;
 - is focused with .only, which keeps every other test from running.
 
@@ -62,6 +65,12 @@ ASSERTION = re.compile(r"\b(?:expect(?!\s*\.)|(?<!expect\.)assert)\w*(?:\s*\.\s*
                        r"|\bexpect\s*\.\s*(?:soft|poll|unreachable|fail)\s*\(")
 LITERAL = re.compile(r"(?<![\w.$])expect\(\s*(?:true|false|null|undefined|-?\d[\d._]*"
                      r"|([\"'`])\s*\1)\s*\)")
+MUST_ASSERT = re.compile(r"\bexpect\s*\.\s*(?:assertions|hasAssertions)\s*\(")
+MUST_THROW = re.compile(r"\bthrow\b|\bfail\s*\(")
+TRY = re.compile(r"(?<![\w.$])try\s*(?=\{)")
+CATCH = re.compile(r"\s*catch\s*(?:\([^{]*\)\s*)?(?=\{)")
+CAUGHT = re.compile(r"\.\s*catch\s*(?=\()")
+IN_CATCH = "asserts only in a catch, which passes when nothing is thrown"
 FUNCTION = re.compile(r"=>|\bfunction\b")
 # What a / follows when it opens a pattern rather than divides.
 BEFORE_PATTERN = re.compile(r"(?:^|[(,=:\[!&|?{};>+]|\breturn)\s*$")
@@ -177,6 +186,23 @@ def skip_arguments(code: str, position: int) -> int | None:
     return closing(code, position) if code.startswith("(", position) else None
 
 
+def only_in_catch(code: str) -> bool:
+    """Whether each assertion waits for something to be thrown, and nothing says it must be."""
+    if MUST_ASSERT.search(code):
+        return False
+    waiting = []
+    for match in TRY.finditer(code):
+        end = closing(code, match.end())
+        caught = CATCH.match(code, end) if end else None
+        if caught and not MUST_THROW.search(code[match.end():end]):
+            waiting.append((caught.end(), closing(code, caught.end()) or caught.end()))
+    if not MUST_THROW.search(code):
+        waiting += [(match.end(), closing(code, match.end()) or match.end())
+                    for match in CAUGHT.finditer(code)]
+    return all(any(start <= found.start() < end for start, end in waiting)
+               for found in ASSERTION.finditer(code))
+
+
 def judge(code: str, modifiers: set[str], in_skipped: bool) -> str | None:
     """Why a test proves nothing, from its call's code; None when nothing shows it."""
     in_body = set(IN_BODY.findall(code))
@@ -188,6 +214,8 @@ def judge(code: str, modifiers: set[str], in_skipped: bool) -> str | None:
             return "has no assertion"
         if len(LITERAL.findall(code)) == assertions:
             return "asserts only on a literal"
+        if only_in_catch(code):
+            return IN_CATCH
     return EXPECTED_TO_FAIL if (modifiers | in_body) & FAILS else None
 
 
@@ -222,6 +250,21 @@ def python_assertions(function: ast.AST, helpers: set[str]) -> list[bool]:
     return found
 
 
+def only_in_except(function: ast.AST, helpers: set[str], assertions: int) -> bool:
+    """As only_in_catch, for Python: no assertion is outside the handlers of a try
+    that may end with nothing raised."""
+    waiting: list[ast.AST] = []
+    for node in ast.walk(function):
+        if isinstance(node, ast.Try) and not any(
+                isinstance(part, ast.Raise)
+                or isinstance(part, ast.Call) and called(part).rsplit(".", 1)[-1] == "fail"
+                for statement in node.body for part in ast.walk(statement)):
+            waiting += node.handlers
+    inner = {id(part) for handler in waiting for part in ast.walk(handler) if part is not handler}
+    return assertions == sum(len(python_assertions(handler, helpers))
+                             for handler in waiting if id(handler) not in inner)
+
+
 def judge_python(function: ast.AST, marks: list[ast.AST], helpers: set[str]) -> str | None:
     names = {called(mark).rsplit(".", 1)[-1] for mark in marks}
     statements = {called(statement.value).rsplit(".", 1)[-1] for statement in function.body
@@ -233,6 +276,8 @@ def judge_python(function: ast.AST, marks: list[ast.AST], helpers: set[str]) -> 
         return "has no assertion"
     if all(assertions):
         return "asserts only on a literal"
+    if only_in_except(function, helpers, len(assertions)):
+        return IN_CATCH
     return EXPECTED_TO_FAIL if names & {"xfail", "expectedFailure"} else None
 
 

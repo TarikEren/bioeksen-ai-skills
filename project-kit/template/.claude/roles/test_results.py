@@ -11,7 +11,9 @@ A developer sees each acceptance test's title and status and, for a failure, its
 kind: not implemented, wrong result, error or timeout. They see the messages of
 their own tests, which are those outside roles.json's acceptance paths. A test
 whose file cannot be told is treated as an acceptance test. A tester sees every
-message.
+message. Either way a message is shown without its stack frames, code frames and
+file paths, which name the code's side. What an error itself says is kept, and
+that can still name something of it.
 
 The project's script gives --view, and a second one is refused, so that a role
 cannot add its own. It exits 0 when every test passed, 1 when one failed or a
@@ -34,6 +36,15 @@ from typing import NamedTuple
 CONFIGURATION = Path(__file__).resolve().parent / "roles.json"
 ROOT = Path(__file__).resolve().parents[2]
 COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+# A stack frame of JavaScript, Java or C#, or a line of a code frame.
+FRAME = re.compile(
+    r"\s+at (?:.+ \((?:.*:\d+|<anonymous>|native(?: code)?|index \d+)\)|[\w.$<>`\[\]]+\(.*\)"
+    r"|(?:async )?\S*[/\\]\S*:\d+|node:\S+|<anonymous>|.+ in .+:line \d+)\s*"
+    r"|\s*\u276f .+|\s*\.{3} \d+ more\s*|\S*@\S+:\d+:\d+"
+    r"|\s*>?\s*\d+ ?\|.*|\s+\|[\s^~]*")
+PYTEST = re.compile(r"E(?! *\+  (?:where|and) )(?: {2,}|$)")
+PATH = re.compile(r"[\w@.~$\\/:\[\]-]*[/\\:][\w@.~$\\/:\[\]-]*")
+SOURCE = re.compile(r"\.(?:[cm]?[jt]sx?|py|java|kt|cs|go|rb|php)$")
 # The first that matches names the kind; anything else is an error.
 KINDS = (
     ("not implemented", re.compile(r"not[ -]?implemented|\bSYS-5000\b", re.I)),
@@ -51,6 +62,35 @@ class Outcome(NamedTuple):
 
 def kind(message: str) -> str:
     return next((name for name, pattern in KINDS if pattern.search(message)), "error")
+
+
+def hide_path(match: re.Match) -> str:
+    word = match.group(0)
+    path = re.sub(r"(?::\d+)+:?$", "", word).replace("\\", "/")
+    first, _, rest = path.partition("/")
+    if "://" in word and not word.startswith("file:"):
+        return word
+    if (path.startswith((ROOT.as_posix(), "./", "../", "file:")) or SOURCE.search(path)
+            or (first and rest and (ROOT / first).is_dir())):
+        return "<file>"
+    return word
+
+
+def clean(message: str) -> str:
+    """A failure message without its stack, its code frames and its paths."""
+    lines = COLOUR.sub("", message).splitlines()
+    if any(PYTEST.match(line) for line in lines):  # the rest is the test's source
+        lines = [line[1:].strip() for line in lines if PYTEST.match(line)]
+    kept, in_traceback = [], False
+    for line in lines:
+        if line.startswith("Traceback (most recent call last)"):
+            in_traceback = True
+        elif in_traceback and (not line.strip() or line[0].isspace()):
+            continue
+        elif not FRAME.fullmatch(line):
+            in_traceback = False
+            kept.append(PATH.sub(hide_path, line))
+    return re.sub(r"\n\s*\n+", "\n\n", "\n".join(kept)).rstrip()
 
 
 def read_jest(report: dict) -> list[Outcome]:
@@ -114,7 +154,7 @@ def show(tier: str, outcome: Outcome, whole: bool) -> None:
         return
     if whole:
         print(f"FAIL {tier} {title}")
-        print("\n".join(f"    {line}" for line in COLOUR.sub("", outcome.message).splitlines()))
+        print("\n".join(f"    {line}" for line in clean(outcome.message).splitlines()))
         return
     print(f"FAIL {tier} {title}" + (f" - {kind(outcome.message)}" if outcome.title else ""))
 

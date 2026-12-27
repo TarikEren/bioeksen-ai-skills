@@ -5,7 +5,7 @@ import re
 import shutil
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[3] / "plugins" / "bioeksen-sds" / "skills"
@@ -27,6 +27,7 @@ class RecordTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        self.tests = ("--tests", str(self.root / "tests"))
         shutil.copytree(EXAMPLE, self.root / "specs")
         self.write("src/rule.ts", "if (a) refuse();\n")
         self.write("tests/a.test.ts", "".join(
@@ -77,21 +78,37 @@ class RecordTest(unittest.TestCase):
 
     def test_a_due_criterion_with_no_proof(self):
         self.prove(*DUE_B0[1:])
-        self.assertBlocked(DUE_B0[0], "no proof", args=("--stage", "B0"))
+        self.assertBlocked(DUE_B0[0], "no proof", args=("--stage", "B0", *self.tests))
         self.assertEqual(self.check()[0], 0)
 
     def test_an_earlier_stages_criteria_are_not_asked_for_again(self):
         self.prove()
-        status, out = self.check("--stage", "B1")
+        status, out = self.check("--stage", "B1", *self.tests)
         self.assertEqual(status, 1, out)
         self.assertIn("WID-10.AC1", out)
         self.assertNotIn("FND-01.AC1", out)
 
     def test_a_criterion_the_user_accepted_unproven_is_said_and_does_not_block(self):
         self.prove(*DUE_B0[1:])
-        status, out = self.check("--stage", "B0", "--accepted", DUE_B0[0])
+        status, out = self.check("--stage", "B0", *self.tests, "--accepted", DUE_B0[0])
         self.assertEqual(status, 0, out)
         self.assertIn(f"{DUE_B0[0]} is accepted without a proof", out)
+
+    def test_a_stage_is_not_checked_without_its_tests(self):
+        with redirect_stderr(io.StringIO()) as said, self.assertRaises(SystemExit) as stopped:
+            self.check("--stage", "B0")
+        self.assertEqual(stopped.exception.code, 2)
+        self.assertIn("--stage needs --tests", said.getvalue())
+        self.write("empty/notes.md", "none")
+        status, out = self.check("--stage", "B0", "--tests", str(self.root / "empty"))
+        self.assertEqual(status, 2, out)
+        self.assertIn("NOT RUN", out)
+
+    def test_tests_it_cannot_read_are_said(self):
+        self.write("tests/b.go", "// FND-01.AC1: another\n")
+        status, out = self.check("--stage", "B0", *self.tests)
+        self.assertEqual(status, 0, out)
+        self.assertIn("b.go", out)
 
     def test_a_second_test_of_a_criterion_needs_its_own_proof(self):
         self.write("tests/b.test.ts", 'it("FND-01.AC1: another", () => { expect(f()).toBe(1); });')
@@ -160,6 +177,27 @@ class RecordTest(unittest.TestCase):
             status, out = self.run_script("check", *args)
             self.assertEqual(status, 2, out)
             self.assertIn("NOT RUN", out)
+
+
+class TemplateTest(unittest.TestCase):
+    """The skeletons have a place for all that SKILL.md requires of a record."""
+
+    def test_the_templates_hold_every_part_of_the_report(self):
+        text = (SKILLS / "sds-reviewing/SKILL.md").read_text(encoding="utf-8")
+        report = text[text.index("## 8. The report"):text.index("# Part B")]
+        templates = (SKILLS / "sds-reviewing/references/record-templates.md").read_text("utf-8")
+        review = templates[templates.index("## `<record>/review_"):templates.index("## `<record>/proofs")]
+        finding = templates[templates.index("## A finding"):]
+        parts = re.findall(r"^- \*\*([A-Z][\w ]+):\*\*", report, re.M)
+        fields = re.findall(r"\*\*([A-Z]\w+)(?::\*\*|\*\* and|\*\*,)", report[report.index("**Title:**"):
+                                                                       report.index("**Earlier")])
+        self.assertIn("Not verified", parts)
+        self.assertIn("Owner", fields)
+        for part in set(parts) - {"Scope", "Verdict"}:
+            self.assertIn(f"## {part}", review)
+        for field in set(fields) - {"Title"}:
+            self.assertIn(f"**{field}", finding)
+        self.assertIn("**Category:**", finding)
 
 
 if __name__ == "__main__":

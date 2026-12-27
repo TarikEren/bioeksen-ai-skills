@@ -290,6 +290,15 @@ The acceptance criteria are the cases, so the plan cites them and never
 restates them: a restated criterion drifts from its source, and then the
 tests follow whichever copy their author read.
 
+**The contract names the surface, and decides no behaviour.** Everything it says
+the service does traces to a criterion, a decision or an `sds-*` skill. A rule
+that comes up while writing it, such as which of two refusals comes first or
+what a call returns, goes into the specification first: a decision, *Default*
+where the team may choose it, and a criterion when it can be seen from outside.
+The plan then cites it. A rule that only the plan holds is built and never
+tested, because a test asserts only what a criterion states, and it is lost when
+the next stage's plan replaces this one.
+
 ## The stage loop
 
 A stage is built in this loop. Each step's own skill is normative for it:
@@ -315,14 +324,18 @@ A stage is built in this loop. Each step's own skill is normative for it:
    owners, and the change is reviewed again. A finding still open after its
    second review goes to the user, per **When it is not enough** in
    `sds-reviewing/references/feedback.md`, and so does a stage that still has
-   one after its third.
+   one after its third. Its Minor findings go to their owners with the same
+   review and hold nothing after the code exists, per **Minor findings** in
+   `sds-reviewing/SKILL.md`.
 6. **Exit.** The stage ends when all of these hold:
    - the stage's exit criterion passes;
    - each acceptance criterion of its items has a test that passes, per the
      checker's `--results`;
    - each of those tests has a proof that still holds, and no Critical or Major
      finding is open. The record check below exits 0 for every reviewer's
-     record;
+     record. A criterion with two tests needs both proven, so the check takes
+     the acceptance tests' folders;
+   - each Minor finding still open has been listed to the user;
    - the coverage floor, the typecheck, the linter and the production build
      pass. Whoever runs the loop runs them here, whatever a role reported: the
      reviewer does not build, and a developer's build came before the last fix.

@@ -311,6 +311,40 @@ class ResultsTest(ProjectTest):
         self.tier(self.jest("tests/a.test.ts", ("WID-1.AC1: a", "failed", self.WRONG)), 1)
         self.assertIn("Expected: 41", self.results("--view", "tester")[1])
 
+    def test_a_shown_message_holds_no_stack_frame_code_or_path(self):
+        root = str(self.root)
+        self.write("src/widgets/approve.ts", "x")
+        messages = {
+            "jest": "expect(received).toBe(expected)\n\nExpected: 41\nReceived: 7\n"
+                    f"    at approveWidget ({root}/src/widgets/approve.ts:12:7)\n"
+                    "    at async Promise.all (index 0)\n    at new Hidden (<anonymous>)\n"
+                    f"    at {root}/tests/a.test.ts:3:1\n    at node:internal/x:1:2",
+            "vitest": "Expected: 41\n \u276f approveWidget src/widgets/approve.ts:12:7\n"
+                      "     11|   const secretName = 1;\n   > 12 |   secretName();\n        |   ^",
+            "loading": f"Cannot find module '../src/widgets/approve' from '{root}/tests/a.test.ts'\n"
+                       "Expected: 41 in src/widgets/approve.ts:12",
+            "pytest": "    def test_a():\n        secretName = 1\n>       assert f() == 41\n"
+                      "E       Expected: 41\nE        +  where 7 = approve()\n\nsrc/widgets/approve.py:12: AssertionError",
+            "python": "Traceback (most recent call last):\n"
+                      f'  File "{root}/src/widgets/approve.py", line 12, in approveWidget\n'
+                      "    secretName()\n    ~~~~^^\nAssertionError: Expected: 41",
+            "java": "Expected: 41\n\tat com.bio.Hidden.approveWidget(Hidden.java:12)\n\t... 12 more",
+            "csharp": "Expected: 41\n   at Bio.Hidden.approveWidget() in /src/Hidden.cs:line 12"}
+        for name, message in messages.items():
+            for file, view in (("tests/a.test.ts", "tester"), ("src/a.test.ts", "developer")):
+                self.tier(self.jest(file, ("a", "failed", message)), 1)
+                out = self.results("--view", view)[1]
+                self.assertIn("Expected: 41", out, name)
+                for secret in ("approve", "secretName", "Hidden", "a.test.ts", root, "Promise"):
+                    self.assertNotIn(secret, out, name)
+
+    def test_what_only_looks_like_a_frame_or_a_path_is_kept(self):
+        for line in ('Expected: "/api/v1/widgets/7"', "- at 10:30, the slot opens", "+ 12 | total",
+                     "Received: 3/4", "URL https://x.test/api/health", "Expected: application/json",
+                     "  at 10:30 (local time)"):
+            self.tier(self.jest("tests/a.test.ts", ("a", "failed", line)), 1)
+            self.assertIn(line, self.results("--view", "tester")[1])
+
     def test_a_junit_failure_of_a_file_it_cannot_place_is_kept_back(self):
         self.tier(JUNIT.format('<testcase classname="a.spec.ts" name="WID-1.AC1: a">'
                                f'<failure message="m">{self.WRONG}</failure></testcase>'), 1)

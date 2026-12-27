@@ -221,6 +221,9 @@ The passes, in order:
      brief. A contract case with no criterion names its source instead.
    - A test that asserts what its criteria do not state is a finding: it
      would make the developers build behaviour nobody asked for.
+   - A rule in the plan's contract that no criterion, decision or `sds-*` skill
+     states is a finding on the specification, per **The stage plan** in
+     `sds-planning/SKILL.md`: it would be built, and no test may hold it.
 2. **Correctness against the source.** Expected values come from the
    requirement or the contract, not from a guess; boundaries are tested on
    both sides; every case the source states is there.
@@ -252,6 +255,11 @@ per **A test that cannot fail proves nothing** in `sds-testing/SKILL.md`:
    again. Do the same for every other new or changed test of a security,
    data-integrity or money rule. For the rest, check the rule and the failure
    the developer reported, and break a sample of them yourself.
+   **When a finding is open on the path the test runs through**, that defect can
+   turn the test red, and the red proves nothing about its rule. In the copy,
+   correct the defect first, see the test pass, and then break the rule alone.
+   The proof's row names the file that holds the defect too, so the real fix
+   ends the proof. If you cannot correct it there, the test is not proven.
 3. **Report each test that stays green** with its rule broken, naming the
    change you made. When no other test went red either, the rule itself is
    untested: say so.
@@ -346,6 +354,24 @@ Use the scale the project or the record defines, if there is one. Otherwise:
   asserts nothing. It is rated like a missing test because it is one, and it is
   trusted besides. A test of what the design already guarantees is Minor.
 - **Minor:** conventions, maintainability, comments.
+
+### Minor findings
+
+A Minor finding has an owner and a feedback like any other. What it holds up
+depends on when it is found:
+
+| Found | What follows |
+|---|---|
+| Reviewing tests before implementation | The tester closes it before any code is written, with the review's other findings. A gap in a test is cheapest to close then, and code written against the test makes it dearer |
+| Any later review | It holds up nothing. Its owner closes it with their next change to that area in the unit, and the next review checks it |
+
+One still open after its second review goes to nobody again: it stays `Open`, and
+the work goes on. At the stage's exit, whoever runs the loop lists the open ones
+to the user, who has each fixed, `Tracked` or `Won't fix`. Until then it stays
+`Open`. A Minor finding is never dropped, and never raised to Major to get it
+fixed.
+
+### The backlog's rank
 
 If the project ranks its backlog (for example S0–S3), also propose the rank
 the finding would take there.
@@ -464,9 +490,11 @@ word, and nothing else of it.
   - a status line: status, severity, proposed rank if the project ranks its
     backlog, and the review that found it (and how, for example "the
     reviewer agent; confirmed");
+  - its category and its owner;
   - **Where:** `path:line` and the symbol, with line numbers as of the base
     commit;
-  - **Problem:** the failure scenario and its evidence;
+  - **Rule:** what it breaks, by its section or id;
+  - **Problem:** the failure scenario, and **Evidence:** what shows it;
   - **Feedback:** what each owner was told, word for word.
 - **Status** is one of:
   - `Open`;
@@ -488,8 +516,11 @@ word, and nothing else of it.
   checked before it was recorded.
 - **Summary:** what was found, how each claim was checked, what matters most,
   and the verdict.
+- **Checks**, **Not reviewed** and **Not verified**, as § 8 defines them. The
+  next review takes the last two over, so an empty one says *None*.
 - **Findings**, most severe first.
 - **Earlier findings:** each open finding the review touched, and its state.
+- **Questions:** what the author has to answer, by the README's number.
 
 ## 13. The README
 
