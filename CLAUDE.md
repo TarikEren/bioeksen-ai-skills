@@ -218,7 +218,7 @@ a UTC timestamp ending in `Z` instead, and stay valid. The software id is
 `sds-logging/references/log-record.md`. Commits made before 2026-09-17 predate
 the trailer and do not carry one.
 
-A `feat` or `fix` commit changes a path in `.bioeksen/test-paths` or carries a
+A `feat` or `fix` commit adds to a path in `.bioeksen/test-paths` or carries a
 `Test-Exempt:` trailer, per `sds-testing`. Here, where most changes are to
 specifications, a change to prose alone is `Test-Exempt: docs`. The rule began
 after `v0.4.0`: most `feat` and `fix` commits before it touch no test path, and

@@ -3,10 +3,15 @@
 
     python check_tests.py --range A..B
 
-Every non-merge feat or fix commit in the range must change at least one test
-path, or carry a Test-Exempt trailer in its final paragraph naming one of the
+Every non-merge feat or fix commit in the range must add to at least one test
+path something that can prove a behaviour, or carry a Test-Exempt trailer in its final paragraph naming one of the
 exemptions sds-testing lists. Other types are not checked: a refactor keeps
 its tests green rather than adding one, and a docs commit has nothing to test.
+
+Deleting or moving a test adds nothing, and neither does a comment, whitespace,
+or a JavaScript or TypeScript test that sds-testing's scan_tests.py finds
+skipped, expected to fail, or without a real assertion. Whether what was added
+does prove the behaviour is the review's to say: this check cannot.
 
 What counts as a test path is read from .bioeksen/test-paths at the current
 checkout — one glob per line, # for comments — or the defaults below when the
@@ -27,11 +32,18 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import subprocess
+import sys
+from collections import Counter
 from pathlib import Path
 
 from change_id import repo_root
 from commit_msg import SUBJECT, TEST_EXEMPTIONS, TESTED_TYPES, clean, paragraphs
 from units import predates_monorepo
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugins" / "bioeksen-sds"
+                       / "skills" / "sds-testing" / "scripts"))
+
+from scan_tests import substance  # noqa: E402 - the path above has to be set first
 
 PATTERNS_FILE = Path(".bioeksen") / "test-paths"
 # Directories that hold tests, and the file names test runners look for, per
@@ -82,6 +94,38 @@ def git(root: Path, *args: str) -> str:
                           check=True).stdout
 
 
+def changes(root: Path, sha: str) -> list[tuple[str | None, str | None]]:
+    """Each path a commit changes, as (before, after): None before for a file it
+    adds, and after for one it deletes. A moved file has both, under two names."""
+    fields = iter(git(root, "diff-tree", "--root", "--no-commit-id", "--name-status", "-r",
+                      "-M", "-z", sha).split("\0"))
+    found: list[tuple[str | None, str | None]] = []
+    for status in fields:
+        if not status:
+            continue
+        path = next(fields)
+        if status[0] in "RC":
+            found.append((path, next(fields)))
+        else:
+            found.append((None if status == "A" else path, None if status == "D" else path))
+    return found
+
+
+def adds_proof(root: Path, sha: str, before: str | None, after: str) -> bool:
+    """Whether a commit adds to a test file a line that can prove something."""
+    def content(revision: str, path: str) -> bytes:
+        return subprocess.run(["git", "cat-file", "blob", f"{revision}:{path}"], cwd=root,
+                              capture_output=True, check=True).stdout
+
+    new = content(sha, after)
+    old = content(f"{sha}^", before) if before else b""
+    if b"\0" in new:
+        return new != old  # a binary fixture
+    lines = [Counter(substance(path or after, text.decode("utf-8", "replace")))
+             for path, text in ((after, new), (before, old))]
+    return bool(lines[0] - lines[1])
+
+
 def findings(root: Path, revisions: str) -> tuple[list[str], list[str], int]:
     """(failures, notices, commits checked) for the non-merge commits in range."""
     patterns = read_patterns(root)
@@ -92,20 +136,26 @@ def findings(root: Path, revisions: str) -> tuple[list[str], list[str], int]:
     for record in filter(str.strip, log.split("\x1e")):
         sha, _, body = record.strip("\n").partition("\x00")
         checked += 1
-        files = git(root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r",
-                    sha).splitlines()
+        changed = changes(root, sha)
         subject = body.splitlines()[0] if body else ""
         if predates_monorepo(root, sha):
             notices.append(f"{sha[:10]} predates the monorepo and is not checked: {subject}")
             continue
-        if PATTERNS_FILE.as_posix() in files:
+        if any(PATTERNS_FILE.as_posix() in pair for pair in changed):
             notices.append(f"{sha[:10]} changes {PATTERNS_FILE.as_posix()}: {subject}")
         parsed = SUBJECT.match(subject)
         if not parsed or parsed["type"] not in TESTED_TYPES:
             continue
-        if any(is_test(f, patterns) for f in files) or exemption(body):
+        if exemption(body):
             continue
-        failures.append(f"{sha[:10]} {subject}: changes no test and names no "
+        tests = [pair for pair in changed
+                 if any(path and is_test(path, patterns) for path in pair)]
+        if any(after and is_test(after, patterns) and adds_proof(root, sha, before, after)
+               for before, after in tests):
+            continue
+        problem = ("its test changes add nothing that can prove a behaviour" if tests
+                   else "changes no test")
+        failures.append(f"{sha[:10]} {subject}: {problem}, and it names no "
                         "Test-Exempt (see sds-testing)")
     return failures, notices, checked
 

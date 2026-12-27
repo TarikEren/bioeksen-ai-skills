@@ -130,6 +130,57 @@ class RepositoryTest(unittest.TestCase):
         failures, _, checked = findings(self.root, "HEAD")
         self.assertEqual((failures, checked), ([], 3))
 
+    def assertRejected(self, files: dict[str, str]) -> None:
+        self.commit("feat: change orders", {"src/orders.ts": "y", **files})
+        failures = findings(self.root, "HEAD~1..HEAD")[0]
+        self.assertEqual(len(failures), 1, failures)
+
+    TEST = 'it("a", () => { expect(f()).toBe(1); });\n'
+
+    def test_a_deleted_test_does_not_count(self):
+        self.commit("chore: start", {"tests/a.test.ts": self.TEST, "src/orders.ts": "x"})
+        (self.root / "tests/a.test.ts").unlink()
+        self.assertRejected({})
+
+    def test_a_test_removed_from_a_file_does_not_count(self):
+        self.commit("chore: start", {"tests/a.test.ts": self.TEST * 2})
+        self.assertRejected({"tests/a.test.ts": self.TEST})
+
+    def test_a_moved_test_does_not_count(self):
+        self.commit("chore: start", {"tests/a.test.ts": self.TEST})
+        (self.root / "tests/a.test.ts").unlink()
+        self.assertRejected({"tests/b.test.ts": self.TEST})
+
+    def test_a_comment_or_whitespace_does_not_count(self):
+        self.commit("chore: start", {"tests/a.test.ts": self.TEST, "tests/test_b.py": "x = 1\n"})
+        self.assertRejected({"tests/a.test.ts": "// touched\n\n  " + self.TEST,
+                             "tests/test_b.py": "x = 1  # touched\n"})
+
+    def test_a_test_that_proves_nothing_does_not_count(self):
+        self.commit("chore: start", {"tests/a.test.ts": self.TEST})
+        for useless in ('it("b", () => {});', 'it("b", () => { expect(true).toBe(true); });',
+                        'it.skip("b", () => { expect(g()).toBe(1); });'):
+            with self.subTest(useless):
+                self.assertRejected({"tests/a.test.ts": self.TEST + useless + "\n",
+                                     "src/x.ts": useless})
+
+    def test_a_changed_expectation_counts(self):
+        self.commit("chore: start", {"tests/a.test.ts": self.TEST})
+        self.commit("fix: correct f", {"tests/a.test.ts": self.TEST.replace("(1)", "(2)")})
+        self.assertEqual(findings(self.root, "HEAD")[0], [])
+
+    def test_a_known_defect_promoted_to_a_test_counts(self):
+        self.commit("chore: start", {"tests/a.test.ts": self.TEST.replace("it(", "it.failing(")})
+        self.commit("fix: correct f", {"tests/a.test.ts": self.TEST})
+        self.assertEqual(findings(self.root, "HEAD")[0], [])
+
+    def test_a_changed_binary_fixture_counts(self):
+        self.commit("chore: start", {"README.md": "x"})
+        (self.root / "tests").mkdir()
+        (self.root / "tests/scan.png").write_bytes(b"\x89PNG\x00\xff")
+        self.commit("feat: read scans", {"src/scan.ts": "x"})
+        self.assertEqual(findings(self.root, "HEAD")[0], [])
+
     def test_patterns_come_from_the_repository_and_their_edits_are_reported(self):
         self.commit("chore: start", {"README.md": "x"})
         self.commit("chore: count checks as tests", {".bioeksen/test-paths": "checks/*\n"})

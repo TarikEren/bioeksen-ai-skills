@@ -80,6 +80,8 @@ describes it).
   the rule means its test proves nothing. Its report shows test names and
   code, so for acceptance tests only the reviewer runs it. Adding it is a new
   dependency, which is the user's to decide.
+- **For `check_specs.py --results`**, Jest writes its report with
+  `--json --outputFile=<file>`, and Playwright with its `junit` reporter.
 
 ## Parallel worktrees
 

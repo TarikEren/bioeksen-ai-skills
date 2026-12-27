@@ -24,6 +24,8 @@ The keywords MUST, SHOULD and MAY are used as in RFC 2119.
   each convention it implements, each citing the document normative for it.
 - `references/writing-tests.md` — general test-quality principles, ranked
   below this skill per **Test quality reference**.
+- `${CLAUDE_SKILL_DIR}/scripts/scan_tests.py` — finds the tests that cannot
+  prove anything as written (**A test that cannot fail proves nothing**).
 - `references/nextjs.md` — how an app scaffolded from the nextjs template
   carries this skill out: its runners, its results-only script, its per-role
   schemas, and patterns.
@@ -97,7 +99,7 @@ test that cannot fail tests nothing. Seeing it fail for the missing behaviour
 is the only evidence that it checks what it claims to.
 
 The rule governs what reaches a shared branch, not the order keystrokes
-happened in. CI checks that every `feat` or `fix` commit changes a test or
+happened in. CI checks that every `feat` or `fix` commit adds to a test or
 names an exemption; review checks that the test fails when the rule it covers
 is broken.
 
@@ -224,7 +226,9 @@ tests and the criteria are held to each other both ways:
 
 `sds-planning/scripts/check_specs.py`, run with `--tests` over the acceptance
 folders, reports every criterion due by a stage that no test cites, and every
-citation of a criterion that does not exist. An item is complete when
+citation of a criterion that does not exist. A skipped test, one without an
+assertion, or one expected to fail covers no criterion. Run with `--results`
+and the runners' reports, it also needs a cited test to have passed. An item is complete when
 each of its criteria has an acceptance test that passes.
 
 ### What the developers see
@@ -551,6 +555,17 @@ reported as not proven, with the reason, and never as proven.
 **A known defect** needs no broken rule: the code already breaks it. Its
 precondition test is what shows it fails for that reason.
 
+The scan finds the tests no broken rule is needed to see through: skipped,
+without an assertion, or asserting only on a literal. Run it first:
+
+```bash
+python ${CLAUDE_SKILL_DIR}/scripts/scan_tests.py tests e2e
+```
+
+It reads JavaScript and TypeScript, and exits 0 when it reports none, 1 when it
+reports one, and 2 when it found no test it can read. A clean scan is not
+proof.
+
 ## Keeping the suite honest
 
 - **Never weaken a test to get it green.** No loosened assertion, deleted
@@ -668,6 +683,7 @@ works in production lets anyone mint an identity.
 - Every new test cites its source and asserts an outcome. Each of your own
   went red with its rule broken, and the report names the rule. Each acceptance
   test is handed to the reviewer as not proven yet.
+- `scripts/scan_tests.py` reports nothing on the test paths.
 - The diff has no type escape hatch, `.only`, `.skip` or whole-tree snapshot,
   and no existing test has been weakened.
 - Every known defect has an expected-to-fail test, a precondition test beside
