@@ -39,6 +39,7 @@ jobs:
         run: |
           python project-kit/tools/commit_msg.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
           python project-kit/tools/check_tests.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}" --main origin/main
+          python project-kit/tools/check_project.py --range "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
 
       - name: Check the commits this push adds
         if: >-
@@ -47,6 +48,7 @@ jobs:
         run: |
           python project-kit/tools/commit_msg.py --range "${{ github.event.before }}..${{ github.sha }}"
           python project-kit/tools/check_tests.py --range "${{ github.event.before }}..${{ github.sha }}" --main origin/main
+          python project-kit/tools/check_project.py --range "${{ github.event.before }}..${{ github.sha }}"
 
       - name: Check the release note
         if: startsWith(github.ref, 'refs/tags/v')
