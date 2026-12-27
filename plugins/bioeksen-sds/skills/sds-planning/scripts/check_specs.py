@@ -26,19 +26,22 @@ such as WID-30.AC6. Each one cited must exist, and every criterion of the
 items due by --through (the last stage, by default) must be cited at least
 once. An item listed in several stages is due at the last of them.
 
-In a JavaScript or TypeScript file only a test's title cites a criterion, and
-a test sds-testing's scan_tests.py finds unable to prove anything, or one
-marked expected to fail, covers none. In another language every citation
-counts, since the scan cannot read it; a document or a data file's never does.
+In JavaScript, TypeScript and Python only a test's title cites a criterion, a
+Python test's being its docstring, and a test sds-testing's scan_tests.py finds
+unable to prove anything, or one marked expected to fail, covers none. The scan
+reads no other language, so a citation there is not judged without --results,
+and the check is then not run. A document or a data file's citation never counts.
 
 A citation is not a pass. Given --results, the reports the runners wrote for
 those tests, Jest's or Vitest's JSON or any runner's JUnit XML, each due
-criterion also needs a test citing it that passed, and none that failed.
+criterion also needs a test citing it that passed, and none that failed. A
+Python test is found there by its module, class and function.
 
 It needs only the standard library. It exits 0 when the set is consistent, 1
 when it found a defect, and 2 when it could not run: the directory or its
 README is missing or unreadable, a tests path does not exist, a report cannot
-be read, or --through names no stage. A check not run is never a pass, per **Keeping the suite
+be read, --through names no stage, or a due criterion is cited only where this
+cannot judge the test. A check not run is never a pass, per **Keeping the suite
 honest** in sds-testing/SKILL.md.
 """
 from __future__ import annotations
@@ -106,6 +109,12 @@ class Item(NamedTuple):
     line: int
     criteria: list[int]
     blocks: list[str]
+
+
+class Result(NamedTuple):
+    title: str
+    outcome: str
+    scope: str = ""  # a JUnit report's classname: a Python test's module and class
 
 
 class Listing(NamedTuple):
@@ -186,6 +195,7 @@ class Specification:
         self.phases: set[str] = set()
         self.listed: dict[str, list[Listing]] = {}
         self.findings: list[str] = []
+        self.unjudged: dict[str, str] = {}  # a criterion, and the file citing it
 
     def find(self, where: str, line: int, message: str) -> None:
         self.findings.append(f"{where}:{line}: {message}")
@@ -511,13 +521,14 @@ class Specification:
                 for number in where.criteria]
 
     def check_citations(self, files: list[Path], through: int,
-                        results: list[tuple[str, str]] | None = None) -> int:
-        """Find each due criterion no test covers; how many are due.
-
-        results are the runners' (title, outcome) pairs, when they are given."""
+                        results: list[Result] | None = None) -> int:
+        """Find each due criterion no test covers; how many are due. A through of -1
+        checks only that what the tests cite exists."""
         cited: set[str] = set()
         useless: dict[str, str] = {}   # a criterion, and the test that fails to cover it
         useless_titles: set[str] = set()
+        unreadable: dict[str, str] = {}
+        named: list[tuple[tuple[str, str], set[str]]] = []  # Python tests, as a runner has them
         for path in files:
             if path.suffix.lower() in NOT_TESTS:
                 continue
@@ -533,26 +544,34 @@ class Specification:
                         self.find(str(path), number, f"cites {reference}, which does not "
                                                      "exist")
             if path.suffix.lower() not in READABLE:
-                cited |= self.cited_in(text)
+                unreadable.update(dict.fromkeys(self.cited_in(text), str(path)))
                 continue
-            for test in read_tests(text):
+            for test in read_tests(text, path.name):
                 if not test.why:
                     cited |= self.cited_in(test.title)
+                    if test.runner:
+                        named.append((test.runner, self.cited_in(test.title)))
                     continue
                 useless_titles.add(test.title)
                 for reference in self.cited_in(test.title):
                     useless[reference] = f"the test at {path}:{test.line} {test.why}"
         passed: set[str] = set()
         failed: set[str] = set()
-        for title, outcome in results or []:
+        for title, outcome, scope in results or []:
+            references = self.cited_in(title)
+            for (home, function), covered in named:
+                if title.partition("[")[0] == function and f".{scope}".endswith(f".{home}"):
+                    references = references | covered
             if any(name and title.endswith(name) for name in useless_titles):
                 continue  # a runner reports a known defect's failure as a pass
             if outcome in ("passed", "failed"):
-                (passed if outcome == "passed" else failed).update(self.cited_in(title))
+                (passed if outcome == "passed" else failed).update(references)
         due = self.due(through)
         for reference in due:
             problem = None
-            if reference not in cited:
+            if reference not in cited and reference in unreadable and results is None:
+                self.unjudged[reference] = unreadable[reference]
+            elif reference not in cited and reference not in unreadable:
                 problem = useless.get(reference, "no test cites it")
             elif results is not None and reference in failed:
                 problem = "a test citing it failed"
@@ -568,7 +587,7 @@ class Specification:
         return {f"{match.group(1)}.AC{match.group(2)}" for match in self.citation.finditer(text)}
 
 
-def read_results(path: Path) -> list[tuple[str, str]]:
+def read_results(path: Path) -> list[Result]:
     """Each test's title and outcome, from a Jest or Vitest JSON report, or a JUnit
     XML one. Raises ValueError for a file that is neither."""
     text = path.read_text(encoding="utf-8")
@@ -577,12 +596,13 @@ def read_results(path: Path) -> list[tuple[str, str]]:
             cases = list(ElementTree.fromstring(text).iter("testcase"))
         except ElementTree.ParseError as error:
             raise ValueError(str(error)) from error
-        return [(case.get("name", ""),
-                 "failed" if case.find("failure") is not None or case.find("error") is not None
-                 else "skipped" if case.find("skipped") is not None else "passed")
+        return [Result(case.get("name", ""), "failed"
+                       if case.find("failure") is not None or case.find("error") is not None
+                       else "skipped" if case.find("skipped") is not None else "passed",
+                       case.get("classname", ""))
                 for case in cases]
     try:
-        return [(test["title"], test["status"]) for suite in json.loads(text)["testResults"]
+        return [Result(test["title"], test["status"]) for suite in json.loads(text)["testResults"]
                 for test in suite["assertionResults"]]
     except (KeyError, TypeError) as error:
         raise ValueError("neither a Jest or Vitest JSON report nor a JUnit XML one") from error
@@ -665,6 +685,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL - {len(spec.findings)} "
               f"{'defect' if len(spec.findings) == 1 else 'defects'} found")
         return 1
+    if spec.unjudged:
+        for reference, path in spec.unjudged.items():
+            print(f"{reference} is cited only in {path}, whose tests this cannot read")
+        return not_run("give the runners' reports as --results to judge them")
     criteria = sum(len(item.criteria) for item in spec.items.values())
     print(f"OK - {len(spec.decisions)} decisions, {len(spec.items)} items and {criteria} "
           "acceptance criteria, each defined once, with every reference resolved")

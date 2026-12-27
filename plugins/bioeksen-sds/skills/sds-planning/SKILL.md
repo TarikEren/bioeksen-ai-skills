@@ -344,22 +344,25 @@ The first form checks the set itself:
 
 The second form also reads every file under the test paths for criterion ids.
 Each one cited must exist, and every criterion due by `--through`, the last
-stage by default, must be cited at least once. In JavaScript and TypeScript
-only a test's title cites, and a test that is skipped, has no real assertion or
-is expected to fail covers nothing. In another language every citation counts,
-since the checker cannot read its tests.
+stage by default, must be cited at least once. In JavaScript, TypeScript and
+Python only a test's title cites, which in Python is its docstring, and a test
+that is skipped, has no real assertion or is expected to fail covers nothing.
+The checker cannot read another language's tests, so it cannot tell an empty
+one: a criterion cited only there needs `--results`, and without it the check
+is not run.
 
 The third form is a stage's exit check. It also reads the reports the runners
 wrote for those tests, Jest's or Vitest's JSON or JUnit XML, and each due
-criterion needs a test citing it that passed, and none that failed. Give it
+criterion needs a test citing it that passed, and none that failed. In a
+language it cannot read, the test's name in the report cites the criterion. Give it
 reports of the run just made: it cannot tell an old one. A pass is not proof
 that the test checks its criterion: that is the review's, per **A test that
 cannot fail proves nothing** in `sds-testing/SKILL.md`.
 
 It exits 0 when everything checked holds, 1 when it found a defect, each
 reported with its file and line, and 2 when it could not run: no directory, no
-README, a test path that does not exist, a report it cannot read, or a stage
-the build order lacks.
+README, a test path that does not exist, a report it cannot read, a stage
+the build order lacks, or a criterion cited only in tests it cannot judge.
 Report a 2 as not run, never as passed.
 
 It cannot judge meaning: whether a criterion is observable, whether a rule

@@ -104,6 +104,64 @@ class ReadTestsTest(unittest.TestCase):
         self.assertEqual(self.why('submit("a"); page.it("b"); // it("c", () => {});'), [])
 
 
+class PythonTest(unittest.TestCase):
+    """Tests as pytest and unittest take them."""
+
+    def setUp(self):
+        self.module = load()
+
+    def why(self, source: str) -> list[str | None]:
+        return [test.why for test in self.module.read_tests(source, "test_a.py")]
+
+    def test_a_test_with_an_assertion_proves(self):
+        for source in ("def test_a():\n    assert f() == 1\n",
+                       "async def test_a():\n    assert await f()\n",
+                       "def test_a():\n    with pytest.raises(ValueError):\n        f()\n",
+                       "class TestA:\n    def test_a(self):\n        self.assertEqual(f(), 1)\n",
+                       "def test_a():\n    client.save.assert_called_once()\n",
+                       "def check(x):\n    assert x\ndef test_a():\n    check(f())\n",
+                       "@pytest.mark.skipif(OLD, reason='x')\ndef test_a():\n    assert f()\n"):
+            with self.subTest(source):
+                self.assertEqual(self.why(source), [None])
+
+    def test_a_test_that_proves_nothing(self):
+        for source, reason in (
+                ("def test_a():\n    f()\n", "no assertion"),
+                ("def test_a():\n    'assert f()'\n", "no assertion"),
+                ("def test_a():\n    assert True\n", "literal"),
+                ("def test_a():\n    assert 1 + 1 == 2\n", "literal"),
+                ("class A(TestCase):\n    def test_a(self):\n        self.assertTrue(True)\n",
+                 "literal"),
+                ("@pytest.mark.skip\ndef test_a():\n    assert f()\n", "skipped"),
+                ("@unittest.skip('x')\nclass A(TestCase):\n    def test_a(self):\n"
+                 "        self.assertTrue(f())\n", "skipped"),
+                ("pytestmark = pytest.mark.skip\ndef test_a():\n    assert f()\n", "skipped"),
+                ("def test_a():\n    pytest.skip('x')\n    assert f()\n", "skipped"),
+                ("@pytest.mark.xfail(strict=True)\ndef test_a():\n    assert f()\n",
+                 "expected to fail")):
+            with self.subTest(source):
+                found = self.why(source)
+                self.assertEqual(len(found), 1)
+                self.assertIn(reason, found[0] or "")
+
+    def test_the_title_is_the_docstring_and_the_line_the_functions(self):
+        source = 'import x\n\ndef test_a():\n    """WID-1.AC1: a rule."""\n    assert f()\n'
+        found = self.module.read_tests(source, "test_a.py")
+        self.assertEqual((found[0].title, found[0].line), ("WID-1.AC1: a rule.", 3))
+
+    def test_a_projects_own_helper_given_literals_proves(self):
+        self.assertEqual(self.why("class A(Base):\n    def test_a(self):\n"
+                                  "        self.assertRefused('x', 1)\n"), [None])
+
+    def test_a_file_that_does_not_parse_is_not_judged(self):
+        self.assertEqual(self.why("def test_a(:\n"), [])
+
+    def test_substance_leaves_out_a_python_test_that_proves_nothing(self):
+        kept = "def test_a():\n    assert f()\n"
+        self.assertEqual(self.module.substance("test_a.py", kept + "def test_b():\n    pass\n"),
+                         ["def test_a():", "assert f()"])
+
+
 class ScanTest(unittest.TestCase):
     def setUp(self):
         self.module = load()
@@ -138,7 +196,7 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(status, 1, out)
 
     def test_nothing_it_can_read_is_not_run(self):
-        status, out = self.scan({"test_a.py": "def test_a(): pass\n"})
+        status, out = self.scan({"a_test.go": "func TestA(t *testing.T) {}\n"})
         self.assertEqual(status, 2, out)
         self.assertIn("NOT RUN", out)
 

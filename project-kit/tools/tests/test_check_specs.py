@@ -359,9 +359,25 @@ class CitationTest(SpecTest):
         self.assertFinding("WID-30.AC6", "no test cites",
                            args=self.cite_with("README.md", "| WID-30.AC6 | a.test.ts |\n"))
 
-    def test_a_citation_in_a_language_it_cannot_read_still_counts(self):
-        status, out = self.run_check(*self.cite_with("test_b.py", '"""WID-30.AC6: a rule."""\n'))
+    def test_a_python_test_cites_in_its_docstring(self):
+        status, out = self.run_check(*self.cite_with(
+            "test_b.py", 'def test_b():\n    """WID-30.AC6: a rule."""\n    assert f()\n'))
         self.assertEqual(status, 0, out)
+
+    def test_a_python_test_that_proves_nothing_covers_no_criterion(self):
+        for source, reason in (
+                ('def test_b():\n    """WID-30.AC6: a rule."""\n', "no assertion"),
+                ('@pytest.mark.skip\ndef test_b():\n    """WID-30.AC6: a"""\n    assert f()\n',
+                 "skipped"),
+                ('"""WID-30.AC6 is covered."""\n', "no test cites")):
+            with self.subTest(reason):
+                self.assertFinding("WID-30.AC6", reason, args=self.cite_with("test_b.py", source))
+
+    def test_a_citation_in_a_language_it_cannot_read_is_not_judged(self):
+        status, out = self.run_check(*self.cite_with("b_test.go", "// WID-30.AC6: a rule\n"))
+        self.assertEqual(status, 2, out)
+        self.assertIn("WID-30.AC6", out)
+        self.assertIn("--results", out)
 
 
 class ResultsTest(SpecTest):
@@ -399,6 +415,43 @@ class ResultsTest(SpecTest):
                           '<failure message="x"/></testcase></testsuite></testsuites>',
                           encoding="utf-8")
         self.assertFinding("WID-30.AC6", "failed", args=self.args(self.jest(), report))
+
+    def junit(self, name: str, case: str) -> Path:
+        report = self.root / name
+        report.write_text(f"<testsuites><testsuite>{case}</testsuite></testsuites>",
+                          encoding="utf-8")
+        return report
+
+    def cited_by(self, name: str, text: str) -> tuple[str, ...]:
+        """Every criterion cited and passed in Jest, but WID-30.AC6, which `text` cites."""
+        others = [ref for ref in (*B0, *B1, *B2) if ref != "WID-30.AC6"]
+        tests = self.citing_tests(*others)
+        (tests / name).write_text(text, encoding="utf-8")
+        jest = self.root / "jest.json"
+        jest.write_text(json.dumps({"testResults": [{"assertionResults": [
+            {"title": f"{ref}: a rule", "status": "passed"} for ref in others]}]}),
+            encoding="utf-8")
+        return "--tests", str(tests), "--results", str(jest)
+
+    def test_a_python_test_is_found_in_the_report_by_its_name(self):
+        args = self.cited_by("test_b.py", 'class TestB:\n    def test_b(self):\n'
+                                          '        """WID-30.AC6: a rule."""\n        assert f()\n')
+        case = '<testcase classname="tests.test_b.TestB" name="test_b[1]">{}</testcase>'
+        status, out = self.run_check(*args, str(self.junit("p.xml", case.format(""))))
+        self.assertEqual(status, 0, out)
+        self.assertFinding("WID-30.AC6", "failed", args=(
+            *args, str(self.junit("p.xml", case.format('<failure message="x"/>')))))
+        other = case.replace("test_b.TestB", "test_c.TestB").format("")
+        self.assertFinding("WID-30.AC6", "no test citing it passed",
+                           args=(*args, str(self.junit("p.xml", other))))
+
+    def test_another_language_is_judged_by_its_report(self):
+        args = self.cited_by("b_test.go", 't.Run("WID-30.AC6: a rule", f)\n')
+        case = '<testcase classname="b" name="WID-30.AC6: a rule">{}</testcase>'
+        status, out = self.run_check(*args, str(self.junit("g.xml", case.format(""))))
+        self.assertEqual(status, 0, out)
+        self.assertFinding("WID-30.AC6", "no test citing it passed", args=(
+            *args, str(self.junit("g.xml", case.format("<skipped/>")))))
 
     def test_a_known_defect_reported_as_passed_is_not_a_pass(self):
         tests = self.citing_tests(*B0, *B1, *B2)

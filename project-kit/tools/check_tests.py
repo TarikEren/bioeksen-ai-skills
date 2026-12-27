@@ -12,7 +12,7 @@ the branch since it left main. Other types are not checked: a refactor keeps
 its tests green rather than adding one, and a docs commit has nothing to test.
 
 Deleting or moving a test adds nothing, and neither does a comment, whitespace,
-or a JavaScript or TypeScript test that sds-testing's scan_tests.py finds
+or a JavaScript, TypeScript or Python test that sds-testing's scan_tests.py finds
 skipped, expected to fail, or without a real assertion. Whether what was added
 does prove the behaviour is the review's to say: this check cannot.
 

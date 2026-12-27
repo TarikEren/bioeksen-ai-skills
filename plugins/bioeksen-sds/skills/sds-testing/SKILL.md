@@ -591,7 +591,7 @@ without an assertion, or asserting only on a literal. Run it first:
 python ${CLAUDE_SKILL_DIR}/scripts/scan_tests.py tests e2e
 ```
 
-It reads JavaScript and TypeScript, and exits 0 when it reports none, 1 when it
+It reads JavaScript, TypeScript and Python, and exits 0 when it reports none, 1 when it
 reports one, and 2 when it found no test it can read. A clean scan is not
 proof.
 
