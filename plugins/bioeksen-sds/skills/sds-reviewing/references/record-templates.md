@@ -28,9 +28,12 @@ coverage, the questions, the test gaps and the strengths.
 
 ## Review log
 
-| # | Date | Scope | Base | Verdict |
-|---|---|---|---|---|
-| [1](review_1.md) | <YYYY-MM-DD> | <what was reviewed, by whom, and that every claim was checked> | `<commit>` | <verdict, and the findings that decide it> |
+**From** is the commit the review's diff started at, and **Base** the one it read
+up to, where the next review starts.
+
+| # | Date | Scope | From | Base | Verdict |
+|---|---|---|---|---|---|
+| [1](review_1.md) | <YYYY-MM-DD> | <what was reviewed, by whom, and that every claim was checked> | `<commit>`, or full | `<commit>` | <verdict, and the findings that decide it> |
 
 ## Status at a glance
 
@@ -68,9 +71,9 @@ Recorded so later reviews do not undo them.
 ````markdown
 # Review <N> — <what it covered>
 
-| # | Date | Scope | Base | Verdict |
-|---|---|---|---|---|
-| <N> | <YYYY-MM-DD> | <scope; who reviewed; every claim checked before it was recorded> | `<commit>` | <verdict> |
+| # | Date | Scope | From | Base | Verdict |
+|---|---|---|---|---|---|
+| <N> | <YYYY-MM-DD> | <scope; who reviewed; every claim checked before it was recorded> | `<commit>`, or full | `<commit>` | <verdict> |
 
 The log of every review, and the status of every finding: [README](README.md).
 
@@ -92,6 +95,18 @@ Line numbers are as of `<commit>`.
 - **R-<nnn>:** <fixed in `<commit>` | still open | regressed>.
 ````
 
+## `<record>/proofs.md`
+
+````markdown
+# Proofs
+
+Each test's last proof: the rule was broken there, and the test went red.
+
+| Test | Rule at | Broken by | Proven at |
+|---|---|---|---|
+| <WID-20.AC2: a creator cannot approve their own widget> | `<path>`, `<symbol>` | <the creator check removed> | `<commit>`, review <N> |
+````
+
 ## A finding
 
 ````markdown
@@ -102,7 +117,7 @@ Line numbers are as of `<commit>`.
 - **Problem:**
   - <the failure scenario: input or sequence, and the wrong result>
   - <the evidence: lines, command output, the test that shows it>
-- **Fix:** <what should change, described>
+- **Feedback to the <developer | tester>:** <what is wrong on their side, in general terms; no solution, and nothing of the other side>
 ````
 
 A later review's note, added at the end of the finding:

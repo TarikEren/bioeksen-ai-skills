@@ -24,6 +24,8 @@ The keywords MUST, SHOULD and MAY are used as in RFC 2119.
   each convention it implements, each citing the document normative for it.
 - `references/writing-tests.md` — general test-quality principles, ranked
   below this skill per **Test quality reference**.
+- `${CLAUDE_SKILL_DIR}/scripts/scan_tests.py` — finds the tests that cannot
+  prove anything as written (**A test that cannot fail proves nothing**).
 - `references/nextjs.md` — how an app scaffolded from the nextjs template
   carries this skill out: its runners, its results-only script, its per-role
   schemas, and patterns.
@@ -97,9 +99,9 @@ test that cannot fail tests nothing. Seeing it fail for the missing behaviour
 is the only evidence that it checks what it claims to.
 
 The rule governs what reaches a shared branch, not the order keystrokes
-happened in. CI checks that every `feat` or `fix` commit changes a test or
-names an exemption; review checks that the test would have failed without the
-change.
+happened in. CI checks that every `feat` or `fix` commit adds to a test or
+names an exemption; review checks that the test fails when the rule it covers
+is broken.
 
 ## The order
 
@@ -115,9 +117,9 @@ ask the user, as that skill says, and record the answer: never pick one.
 | The `acceptance` exemption | Applies | Unused: each `feat` or `fix` commit carries its own tests |
 
 Both give the same evidence: a test seen failing for the missing behaviour, and
-passing with it. Tests first gets it as a side effect of the order;
-implementation first gets it by breaking the expectation on purpose. Neither
-allows a test nobody has seen fail.
+passing with it. Tests first gets most of it as a side effect of the order;
+implementation first gets it by breaking the rule on purpose. Neither allows a
+test nobody has seen fail.
 
 ## Exemptions
 
@@ -149,20 +151,22 @@ Under tests first:
    whole suite.
 3. **Refactor.** Tidy the code and the test with everything green, and keep it
    green.
-4. Repeat for the next behaviour.
+4. **Prove.** Break the rule in a throwaway copy and see the test go red, per
+   **A test that cannot fail proves nothing**.
+5. Repeat for the next behaviour.
 
 Under implementation first, write the code for one behaviour, then its test.
 Run the test green, then see it fail per **A test that cannot fail proves
-nothing**, and restore it. Refactor with everything green.
+nothing**. Refactor with everything green.
 
 ## Acceptance tests
 
 Every unit of development — a feature, a sprint, a task — MUST have acceptance
 tests written by someone who has not seen its code, for a developer who does
 not see them. Under tests first they are red before the code exists; under
-implementation first they are written once it is done, and each is seen
-failing by changing its expected value, per **A test that cannot fail proves
-nothing**:
+implementation first they are written once it is done. Either way the reviewer,
+who sees both the tests and the code, proves each one by breaking its rule, per
+**A test that cannot fail proves nothing**:
 
 - **The tester writes them from the specification**: the acceptance criteria
   of the unit's items, the contract the `sds-*` skills define, and the stage
@@ -222,7 +226,9 @@ tests and the criteria are held to each other both ways:
 
 `sds-planning/scripts/check_specs.py`, run with `--tests` over the acceptance
 folders, reports every criterion due by a stage that no test cites, and every
-citation of a criterion that does not exist. An item is complete when
+citation of a criterion that does not exist. A skipped test, one without an
+assertion, or one expected to fail covers no criterion. Run with `--results`
+and the runners' reports, it also needs a cited test to have passed. An item is complete when
 each of its criteria has an acceptance test that passes.
 
 ### What the developers see
@@ -232,16 +238,32 @@ each of its criteria has an acceptance test that passes.
   `WID-30.AC6: a return needs a reason`. It never carries the inputs, the
   expected values or the steps: the criterion holds the detail, and the
   developer reads it there. A developer who reads only the title, its
-  criteria and the failure message must know which rule failed.
-- **Failure messages carry the evidence without the code.** Assert with
-  matchers that print expected and received values, and add a message where
-  the matcher's alone would not say which rule failed.
+  criteria and the kind of failure must know which rule failed.
+- **A developer is never shown an acceptance test's failure message.** The
+  values it expected and received are part of the test, and a developer who
+  sees them can build to them instead of to the criterion. They see the kind of
+  failure, one of these and no other text:
+
+  | Kind | Means |
+  |---|---|
+  | `not implemented` | The call reached the skeleton |
+  | `wrong result` | The code answered, and not as the criterion says |
+  | `error` | The code failed with an error the test did not expect |
+  | `timeout` | What the test waited for never happened |
+
+- **Failure messages still carry the evidence**, for the tester and the
+  reviewer. Assert with matchers that print expected and received values, and
+  add a message where the matcher's alone would not say which rule failed.
 - **The developers run the tests only through a results-only interface.** For
-  each test it prints its title, its status and its failure message, then a
-  summary. It prints nothing else: no test source, no code frames, no stack
-  traces, and no file paths. It exits 0 when every test passed, 1 when a test
-  failed or a file failed to load, and 2 when a tier with tests could not run.
-  A tier that could not run is never a pass.
+  each acceptance test it prints its title, its status and, when it failed, the
+  kind of failure, then a summary. For a developer's own tests, which they
+  wrote, it prints the failure message too. It prints nothing else: no test
+  source, no code frames, no stack traces, and no file paths. It exits 0 when
+  every test passed, 1 when a test failed or a file failed to load, and 2 when
+  a tier with tests could not run. A tier that could not run is never a pass.
+- **The tester sees the failure messages of their own tests** through the same
+  interface. Which view a role gets is set by the project, where the role cannot
+  change it: never by an option the role passes.
 
 ### Red for the right reason, against the skeleton
 
@@ -510,18 +532,55 @@ flaky, slow or hard to set up. That would hide a test; this records a defect.
 
 ## A test that cannot fail proves nothing
 
-Under tests first, **The cycle** has every new test seen failing for the
-missing behaviour. Under implementation first, and wherever the code already
-exists, do it like this:
+A test proves its rule when it goes red because that rule is broken. Once the
+code exists, prove each new or changed test, in either order:
 
-1. Feed it the case the rule forbids, or change its expected value locally.
-2. Confirm it goes red **with the rule's own message**, not a setup error, a
-   missing mock or a type error.
-3. Restore it.
+1. **Make a throwaway copy** of the working tree, uncommitted changes
+   included, outside the repository. Never break the rule in the working tree
+   itself, where a forgotten edit would ship.
+2. **Break the one rule the test names, in the copy's product code.** Delete
+   the check, invert the condition, drop the filter, or return the other
+   branch's result. Change nothing else, and never the test.
+3. **Run the test there.** It must go red on the rule's own assertion, not a
+   setup error, a missing mock or a type error.
+4. **Delete the copy**, and report the rule broken and the failure seen.
 
-Never edit product code to do this. If the only way to see a test fail is to
-break the implementation, say so in the report instead. A test that stays
-green when its expectation is changed asserts nothing: fix it before going on.
+A test that stays green with its rule broken proves nothing. Correct it or
+delete it before going on, and never count it as covering the rule. Deleting it
+is not weakening the suite: it held nothing.
+
+**Changing the expected value is not proof.** It shows that an assertion runs,
+not that the rule is what it checks. Nor is red against a skeleton enough by
+itself: every test that reaches a skeleton is red. These all pass both checks,
+and stay green with the rule gone:
+
+| The test claims | Why it stays green |
+|---|---|
+| The creator of a widget cannot approve it | Its creator also lacks the reviewer role, so another check refuses, with the same code |
+| A person sees only their own widgets | It asserts the status, and never which rows came back |
+| The total is this customer's | Its fake returns the same total for any customer |
+
+**Who proves which tests.** A developer proves their own. The tester never sees
+the code, so the reviewer proves the acceptance tests, per
+`sds-reviewing/SKILL.md`, once the code is there.
+
+**A rule the database holds** is broken by dropping its constraint in a
+disposable database, per **Test databases**. A rule that could not be broken is
+reported as not proven, with the reason, and never as proven.
+
+**A known defect** needs no broken rule: the code already breaks it. Its
+precondition test is what shows it fails for that reason.
+
+The scan finds the tests no broken rule is needed to see through: skipped,
+without an assertion, or asserting only on a literal. Run it first:
+
+```bash
+python ${CLAUDE_SKILL_DIR}/scripts/scan_tests.py tests e2e
+```
+
+It reads JavaScript and TypeScript, and exits 0 when it reports none, 1 when it
+reports one, and 2 when it found no test it can read. A clean scan is not
+proof.
 
 ## Keeping the suite honest
 
@@ -637,8 +696,10 @@ works in production lets anyone mint an identity.
   has a reason, and no test asserts what the design already guarantees.
 - Every acceptance criterion in scope is cited by an acceptance test, and every
   citation names a criterion that exists: the checker's `--tests` run passes.
-- Every new test cites its source, asserts an outcome, and has been seen to
-  fail for the right reason.
+- Every new test cites its source and asserts an outcome. Each of your own
+  went red with its rule broken, and the report names the rule. Each acceptance
+  test is handed to the reviewer as not proven yet.
+- `scripts/scan_tests.py` reports nothing on the test paths.
 - The diff has no type escape hatch, `.only`, `.skip` or whole-tree snapshot,
   and no existing test has been weakened.
 - Every known defect has an expected-to-fail test, a precondition test beside
@@ -654,7 +715,8 @@ works in production lets anyone mint an identity.
 |----------------|------------|
 | "This is too simple to need a test" | Simple code breaks too, and its test is the cheapest one to write |
 | "I will add the test later" | Later rarely comes. The test lands in the commit with its code, seen failing, whichever comes first |
-| "It passed the first time, so it works" | Then nobody has seen it fail. Change its expectation and watch it go red before trusting it |
+| "It passed the first time, so it works" | Then nobody has seen it fail. Break its rule in a throwaway copy and watch it go red before trusting it |
+| "I changed the expected value and it went red" | That shows the assertion runs. Only breaking the rule shows the test checks it |
 | "I tested it by hand" | Once, in one state; the next change will not repeat it |
 | "The test would only repeat the code" | Then its expectation came from the code; take it from the contract |
 | "There is no time" | The time is spent anyway, later, finding what the test would have caught |

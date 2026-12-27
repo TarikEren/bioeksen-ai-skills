@@ -60,6 +60,10 @@ describes it).
   `e2e`), optionally only the tests whose title matches `--grep <regex>`.
   `--grep 'WID-10\.AC4'` runs one criterion's tests, as the developer's loop
   does.
+- For a developer role, it prints an acceptance test's kind of failure and not
+  its message, per **What the developers see** in `SKILL.md`. An acceptance
+  test is one under `tests/` or `e2e/`; the tests beside the code keep their
+  messages. `qa-engineer` sees the messages of both.
 - When a tier with tests could not run, it prints `NOT RUN` and says why, and
   exits 2.
 - It is built on the runners' machine-readable output (Jest's `--json`,
@@ -67,6 +71,21 @@ describes it).
   the user's to change, since it is what keeps the developers blind: a role
   that needs more from it says so in its report.
 - `test:acceptance` runs the acceptance suite alone, for CI.
+
+## Proving a test
+
+- **The throwaway copy** is a copy of the working tree outside the repository,
+  with its own install from the lockfile. A developer runs `test:results` in
+  it; a reviewer may run the runners directly.
+- **Where the project has StrykerJS**, it does the breaking: it changes code in
+  a sandbox copy of its own, and reports each change no test noticed. Limit it
+  to the changed lines, e.g.
+  `stryker run --mutate "lib/services/widget.ts:40-62"`. A surviving change to
+  the rule means its test proves nothing. Its report shows test names and
+  code, so for acceptance tests only the reviewer runs it. Adding it is a new
+  dependency, which is the user's to decide.
+- **For `check_specs.py --results`**, Jest writes its report with
+  `--json --outputFile=<file>`, and Playwright with its `junit` reporter.
 
 ## Parallel worktrees
 

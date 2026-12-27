@@ -190,6 +190,7 @@ production at a moment the estate can name.
   picked by hand.
 - **Every release has its note**, at the path and in the format
   `sds-commit/references/release-notes.md` gives it.
+- **A major release has passed the full check** before its note is written, per `sds-reviewing/references/diff-reviews.md`.
 - **A person creates the release tag**, and the verifier checks and
   dispatches it, as above. A role or a model prepares the version and the note;
   it never tags, publishes or deploys.
@@ -306,7 +307,8 @@ before the code that makes them pass, per **Acceptance tests** in `sds-testing/S
   Merging a unit into `main` is the loop's last gate.
 - **CI runs the acceptance suite through the runners directly** and keeps
   their reports as artifacts. The results-only rule is for the role sessions,
-  not for CI.
+  not for CI. Those reports and logs show what the tests expect,
+  so no developer role is given access to them.
 
 ## The container image
 

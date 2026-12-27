@@ -1,6 +1,7 @@
 """sds-planning's specification checker, as an installed plugin carries it."""
 import importlib.util
 import io
+import json
 import shutil
 import tempfile
 import unittest
@@ -48,7 +49,7 @@ class SpecTest(unittest.TestCase):
     def citing_tests(self, *ids: str) -> Path:
         folder = self.root / "tests"
         folder.mkdir(exist_ok=True)
-        body = "".join(f'it("{ref}: a rule", () => {{}});\n' for ref in ids)
+        body = "".join(f'it("{ref}: a rule", () => {{ expect(act()).toBe(1); }});\n' for ref in ids)
         (folder / "widgets.test.ts").write_text(body, encoding="utf-8")
         return folder
 
@@ -336,6 +337,84 @@ class CitationTest(SpecTest):
         status, out = self.run_check("--tests", str(self.root / "nowhere"))
         self.assertEqual(status, 2, out)
         self.assertIn("NOT RUN", out)
+
+    def cite_with(self, name: str, text: str) -> tuple[str, str]:
+        """Every criterion cited by a test but WID-30.AC6, which only `text` cites."""
+        tests = self.citing_tests(*B0, *B1, *[ref for ref in B2 if ref != "WID-30.AC6"])
+        (tests / name).write_text(text, encoding="utf-8")
+        return "--tests", str(tests)
+
+    def test_a_test_that_proves_nothing_covers_no_criterion(self):
+        for source, reason in (
+                ('it("WID-30.AC6: a", () => {});', "no assertion"),
+                ('it.skip("WID-30.AC6: a", () => { expect(f()).toBe(1); });', "skipped"),
+                ('it.failing("WID-30.AC6: a", () => { expect(f()).toBe(1); });',
+                 "expected to fail")):
+            with self.subTest(reason):
+                self.assertFinding("WID-30.AC6", reason, args=self.cite_with("b.test.ts", source))
+
+    def test_a_citation_outside_a_test_title_covers_no_criterion(self):
+        self.assertFinding("WID-30.AC6", "no test cites",
+                           args=self.cite_with("b.test.ts", "// WID-30.AC6 is covered\n"))
+        self.assertFinding("WID-30.AC6", "no test cites",
+                           args=self.cite_with("README.md", "| WID-30.AC6 | a.test.ts |\n"))
+
+    def test_a_citation_in_a_language_it_cannot_read_still_counts(self):
+        status, out = self.run_check(*self.cite_with("test_b.py", '"""WID-30.AC6: a rule."""\n'))
+        self.assertEqual(status, 0, out)
+
+
+class ResultsTest(SpecTest):
+    """--results: a cited criterion also needs a test that passed."""
+
+    def jest(self, **statuses: str) -> Path:
+        """A Jest report with every test passed, but the statuses given."""
+        tests = [{"title": f"{ref}: a rule", "status": statuses.get(ref.replace("-", "_")
+                                                                   .replace(".", "_"), "passed")}
+                 for ref in (*B0, *B1, *B2)]
+        path = self.root / "jest.json"
+        path.write_text(json.dumps({"testResults": [{"assertionResults": tests}]}),
+                        encoding="utf-8")
+        return path
+
+    def args(self, *results: Path) -> tuple[str, ...]:
+        return ("--tests", str(self.citing_tests(*B0, *B1, *B2)),
+                "--results", *map(str, results))
+
+    def test_every_criterion_passed(self):
+        status, out = self.run_check(*self.args(self.jest()))
+        self.assertEqual(status, 0, out)
+        self.assertIn("passed", out)
+
+    def test_a_failed_test(self):
+        self.assertFinding("WID-30.AC6", "failed", args=self.args(self.jest(WID_30_AC6="failed")))
+
+    def test_a_test_that_did_not_run(self):
+        self.assertFinding("WID-30.AC6", "no test citing it passed",
+                           args=self.args(self.jest(WID_30_AC6="pending")))
+
+    def test_a_junit_report(self):
+        report = self.root / "e2e.xml"
+        report.write_text('<testsuites><testsuite><testcase name="lifecycle › WID-30.AC6: a rule">'
+                          '<failure message="x"/></testcase></testsuite></testsuites>',
+                          encoding="utf-8")
+        self.assertFinding("WID-30.AC6", "failed", args=self.args(self.jest(), report))
+
+    def test_a_known_defect_reported_as_passed_is_not_a_pass(self):
+        tests = self.citing_tests(*B0, *B1, *B2)
+        path = tests / "widgets.test.ts"
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            'it("WID-30.AC6', 'it.failing("WID-30.AC6'), encoding="utf-8")
+        self.assertFinding("WID-30.AC6", "expected to fail",
+                           args=("--tests", str(tests), "--results", str(self.jest())))
+
+    def test_a_report_that_cannot_be_read_is_not_run(self):
+        broken = self.root / "broken.json"
+        broken.write_text("{", encoding="utf-8")
+        for path in (broken, self.root / "missing.json"):
+            status, out = self.run_check(*self.args(path))
+            self.assertEqual(status, 2, out)
+            self.assertIn("NOT RUN", out)
 
 
 if __name__ == "__main__":

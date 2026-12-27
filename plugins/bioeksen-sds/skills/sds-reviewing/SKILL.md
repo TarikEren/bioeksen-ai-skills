@@ -26,6 +26,10 @@ conventions where they disagree.
 
 The keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
+- `references/diff-reviews.md` — how a review finds what changed since the last
+  one, and which tests it proves again.
+- `references/feedback.md` — what of a finding the developer or the tester is
+  told, and what is kept from them.
 - `references/record-templates.md` — skeletons for a project that has no
   review record yet.
 - `references/nextjs.md` — how an app scaffolded from the nextjs template
@@ -52,8 +56,12 @@ of `${CLAUDE_SKILL_DIR}`, which is this skill's own directory.
 
 ## 1. Stance
 
-- **You did not write the code, and you change none of it.** You report;
-  someone else decides and fixes.
+- **You did not write the code or the tests, and you change neither.** You
+  report; someone else decides and fixes. You are the one role that reads both
+  sides, so anything you wrote on one would be fitted to the other. The
+  throwaway copy of **Proving the tests** is the only place you change a file,
+  and nothing in it is kept.
+- **You review the whole diff**, the source code and the tests alike.
 - **The author's account is a claim.** "tsc passes", "added tests",
   "authorised in the service": check each one.
 - **Every finding is one you can defend.** A review with ten findings of which
@@ -64,8 +72,13 @@ of `${CLAUDE_SKILL_DIR}`, which is this skill's own directory.
 1. **Take the scope from the task:** a diff, a commit range, a pull request,
    or paths.
 2. **Otherwise use the default the project defines.** If it defines none,
-   review the uncommitted changes plus the commits since the base branch.
-3. **Record the exact scope and the base commit** (`git rev-parse HEAD`).
+   review what changed since your last review of this branch: the diff from
+   that review's base commit, plus the uncommitted changes. With no earlier
+   review, or when its commit is no longer in the branch, start at the merge
+   base with the main branch. `references/diff-reviews.md` gives the steps,
+   and what is carried over from the last review.
+3. **Record the exact scope: where the diff started, and the base commit**
+   (`git rev-parse HEAD`), which is where the next review starts.
 4. **Read each changed file whole, not just its hunks.** Follow each change
    one layer up (its callers) and one layer down (what it calls). Unchanged
    code enters the review only when the change depends on it or makes it
@@ -133,6 +146,8 @@ Take one pass per concern, in this order.
    - Does any test assert what the design already guarantees, such as a
      typed value holding its type? It proves nothing; report it for removal.
    - Do the tests assert outcomes rather than call shapes?
+   - Does each new or changed test go red when its rule is broken? Prove it,
+     per **Proving the tests** below.
    - Does each expected-to-fail test have a precondition test beside it?
 6. **UI conventions.** The UI skill's colour, component, copy, component-kind
    and page-structure sections.
@@ -188,9 +203,10 @@ The database reviewer takes these passes instead, in this order.
 Under tests first, per **The order** in `sds-testing/SKILL.md`, the code
 reviewer reviews the tester's new tests before any implementation
 (**Acceptance tests**). There is no code yet, only the skeleton, so the tests
-are the thing under review. Under implementation first the tests arrive with
+are the thing under review: those added or changed since the last review, not
+the whole suite again. Under implementation first the tests arrive with
 or after the code, and are reviewed in the Tests pass of **Review in priority
-order**: each seen failing per **A test that cannot fail proves nothing**.
+order**, and proven per **Proving the tests**.
 The passes, in order:
 
 1. **Traceability**, per **Criteria and coverage** in `sds-testing/SKILL.md`.
@@ -213,11 +229,40 @@ The passes, in order:
    interface against the skeleton: each new test fails with the
    not-implemented error (`SYS-5000`, 500) or the element not found, and none
    fails on a type error, a missing module or its setup.
-5. **What the developers will see.** A developer who sees only a title and its
-   failure message can tell which rule failed.
+5. **What the developers will see.** A developer who sees only a title and the
+   kind of failure can tell which rule failed, and no title gives away an input
+   or an expected value.
 6. **`sds-testing`'s rules** (**Writing tests**): outcome assertions,
    determinism, typed fixtures, no type escape hatch, and a guard on every
    suite that resets a database.
+
+### Proving the tests
+
+A passing test is a claim that its rule holds. Check it, once the code exists,
+per **A test that cannot fail proves nothing** in `sds-testing/SKILL.md`:
+
+1. **Run `sds-testing/scripts/scan_tests.py`** over the changed test files.
+   Each test it reports is a finding.
+2. **Break the rule in a throwaway copy**, for each acceptance test that
+   is new or whose proof is stale, per **Which tests to prove** in
+   `references/diff-reviews.md`: the test, its criterion or the code behind its
+   rule changed since. An unchanged test with a standing proof is not reviewed
+   again. Do the same for every other new or changed test of a security,
+   data-integrity or money rule. For the rest, check the rule and the failure
+   the developer reported, and break a sample of them yourself.
+3. **Report each test that stays green** with its rule broken, naming the
+   change you made. When no other test went red either, the rule itself is
+   untested: say so.
+4. **List each test you could not prove** under *Not verified*, with why.
+5. **Record each proof** in `<record>/proofs.md`. The next review relies
+   on it to leave the test alone.
+
+Before a major release, every acceptance test is proven again, per **The full
+check** in the same reference: a diff does not show everything a proof depends
+on.
+
+The tester cannot do this without seeing the code, nor the developers without
+seeing the acceptance tests. The reviewer is the only one who can.
 
 ### The anti-overfitting pass
 
@@ -276,9 +321,11 @@ Run only commands that leave the working tree as you found it:
 
 Never do any of the following:
 - stage, commit, checkout, stash, reset or clean;
-- install packages;
-- edit or create any file but the review record, including throwaway tests.
-  If a finding needs a reproduction you cannot run, describe it in the
+- install packages, except in that copy and from the lockfile;
+- edit or create any file but the review record, including throwaway tests,
+  except in the throwaway copy **Proving the tests** uses. It is outside the
+  repository, is never committed or merged, and is deleted when the review
+  ends. If a finding needs a reproduction you cannot run, describe it in the
   review;
 - run database migrations, seeds, or test suites that create or reset
   databases, unless the task says so;
@@ -292,7 +339,10 @@ Use the scale the project or the record defines, if there is one. Otherwise:
 - **Critical:** a security hole, data loss or corruption, or a wrong or
   unauditable regulated record.
 - **Major:** wrong behaviour; an unvalidated boundary; a type-safety hole a
-  caller can reach; a layer violation; a changed rule without tests.
+  caller can reach; a layer violation; a changed rule without tests; a test
+  that proves nothing: it stays green with its rule broken, is skipped, or
+  asserts nothing. It is rated like a missing test because it is one, and it is
+  trusted besides. A test of what the design already guarantees is Minor.
 - **Minor:** conventions, maintainability, comments.
 
 If the project ranks its backlog (for example S0–S3), also propose the rank
@@ -304,11 +354,13 @@ The report is what the review file records (Part B), and what whoever asked
 for the review reads. Every claim in it is checked against the code before
 it is recorded, so make every claim checkable.
 
-- **Scope:** what you reviewed, the base commit, and what you left out.
+- **Scope:** what you reviewed, where the diff started and why there, the base
+  commit, and what you left out.
 - **Not reviewed:** the paths in scope that belong to the other reviewer
   (§ 2), naming it.
 - **Checks:** each command you ran and its result, including the
-  results-only interface's summary. Never claim a check you did not run.
+  results-only interface's summary, and each rule you broke with the test that
+  went red, and how many proofs still stood. Never claim a check you did not run.
 - **Verdict:** *Approve*, *Approve with follow-ups*, or *Request changes*,
   naming what blocks. In the stage loop, whoever runs the loop ends an
   iteration only when no Critical or Major finding is open.
@@ -318,17 +370,16 @@ it is recorded, so make every claim checkable.
     modularity, tests, UI, comments, overfitting; for a data change: migration
     safety, integrity, concurrency, queries, drift, privacy), and
     **Confirmed** or **Plausible**.
-  - **Owner:** the role that fixes it. Whoever runs the loop routes the
-    finding to that role, and the tester and the developers each see only
-    their own side, so the rule and the problem must make sense without the
-    quoted lines.
+  - **Owner:** the role that fixes it.
   - **Where:** `path:line` and the symbol. The symbol is the stable anchor.
   - **Rule:** the skill section, the project's convention, requirement or
     standard it breaks.
   - **Problem:** the failure scenario, as input and wrong result.
   - **Evidence:** the lines, output or test that shows it.
-  - **Fix:** what should change, described, not applied. No patches beyond a
-    line or two of illustration.
+  - **Feedback:** the text its owner is given, and all they are given: what is
+    wrong on their own side, in general terms, with neither the solution nor
+    anything of the other side, per `references/feedback.md`. Two texts when
+    both sides are at fault. The rest of the finding stays in the record.
 - **Earlier findings:** for each open finding in the record that touches the
   scope, whether it is fixed (with the commit), still open, or regressed.
 - **Not verified:** what you could not check or settle, why, and what would
@@ -370,6 +421,7 @@ project has none yet, start this one; the skeletons are in
 |---|---|
 | `<record>/README.md` | The rules, the review log, the status of every finding, coverage, tracked backlog entries, questions, test coverage gaps and strengths |
 | `<record>/review_N.md` | One review: its header, summary, findings, and the state of earlier findings it touched |
+| `<record>/proofs.md` | The last proof of each test, and where its rule is, per `references/diff-reviews.md` |
 | `<record>/fixed_review_N.md` | The same file, renamed once every finding in it is fixed |
 
 If code cites findings through a single file name, keep that file as a pointer
@@ -378,8 +430,9 @@ to the record.
 In the stage loop each reviewer keeps its own folder,
 `<record>/<reviewer>/`, with its own review numbering, so that two reviewers
 working in parallel never write the same file or take the same number. Only
-reviewers and whoever runs the loop read the record: whoever runs the loop
-routes each finding to its owner.
+reviewers and whoever runs the loop read the record, besides the user: whoever
+runs the loop gives each owner their finding's feedback, word for word, and
+nothing else of it.
 
 ## 11. Findings
 
@@ -399,7 +452,7 @@ routes each finding to its owner.
   - **Where:** `path:line` and the symbol, with line numbers as of the base
     commit;
   - **Problem:** the failure scenario and its evidence;
-  - **Fix:** what should change.
+  - **Feedback:** what each owner was told, word for word.
 - **Status** is one of:
   - `Open`;
   - `Fixed (<commit>)`;
@@ -412,7 +465,8 @@ routes each finding to its owner.
 
 ## 12. The review file
 
-- **Header table:** `#`, date, scope, base commit, verdict. The scope says who
+- **Header table:** `#`, date, scope, from, base commit, verdict. From is the
+  commit the diff started at, or `full`. The scope says who
   reviewed (a person, an agent, a separate reviewer) and that every claim was
   checked before it was recorded.
 - **Summary:** what was found, how each claim was checked, what matters most,
@@ -468,6 +522,10 @@ next reader will look:
 
 - Every claim in the report was checked, and each ended in one of the five
   states in § 9.
+- The proofs file has a row for each test you proved, and none for one you did
+  not.
+- No feedback names the solution, a failing input, an expected value, or
+  anything of the other side.
 - Every new finding has an ID, the full shape, and a row under *Status at a
   glance*.
 - The review file, the log row, coverage, questions and test gaps agree.

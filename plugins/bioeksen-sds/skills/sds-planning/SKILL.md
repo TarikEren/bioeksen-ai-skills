@@ -307,11 +307,12 @@ A stage is built in this loop. Each step's own skill is normative for it:
      behaviour; then the developers make them pass, one criterion at a time,
      blind to the tests;
    - implementation first: the developers build to the criteria and the plan;
-     then the tester writes the acceptance tests, blind to the code, and sees
-     each fail by changing its expected value.
-5. **Review.** Per `sds-reviewing/SKILL.md`.
+     then the tester writes the acceptance tests, blind to the code.
+5. **Review.** Per `sds-reviewing/SKILL.md`, whose reviewer proves each
+   acceptance test that is new, or that a change since its last proof reaches,
+   by breaking its rule.
 6. **Exit.** The stage's exit criterion passes; each acceptance criterion of
-   its items has a test that passes; and the coverage floor, the typecheck,
+   its items has a test that passes, per the checker's `--results`; and the coverage floor, the typecheck,
    the linter and the production build pass.
 
 ## Checking
@@ -321,6 +322,7 @@ The checker ships with this skill and needs only Python's standard library:
 ```bash
 python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs docs/specs
 python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs docs/specs --tests tests e2e --through B2
+python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs docs/specs --tests tests e2e --through B2 --results unit.json e2e.xml
 ```
 
 The first form checks the set itself:
@@ -342,12 +344,22 @@ The first form checks the set itself:
 
 The second form also reads every file under the test paths for criterion ids.
 Each one cited must exist, and every criterion due by `--through`, the last
-stage by default, must be cited at least once. A citation is not a pass:
-whether the tests pass is the runner's to say.
+stage by default, must be cited at least once. In JavaScript and TypeScript
+only a test's title cites, and a test that is skipped, has no real assertion or
+is expected to fail covers nothing. In another language every citation counts,
+since the checker cannot read its tests.
+
+The third form is a stage's exit check. It also reads the reports the runners
+wrote for those tests, Jest's or Vitest's JSON or JUnit XML, and each due
+criterion needs a test citing it that passed, and none that failed. Give it
+reports of the run just made: it cannot tell an old one. A pass is not proof
+that the test checks its criterion: that is the review's, per **A test that
+cannot fail proves nothing** in `sds-testing/SKILL.md`.
 
 It exits 0 when everything checked holds, 1 when it found a defect, each
 reported with its file and line, and 2 when it could not run: no directory, no
-README, a test path that does not exist, or a stage the build order lacks.
+README, a test path that does not exist, a report it cannot read, or a stage
+the build order lacks.
 Report a 2 as not run, never as passed.
 
 It cannot judge meaning: whether a criterion is observable, whether a rule

@@ -3,6 +3,7 @@
 
     python check_specs.py --specs docs/specs
     python check_specs.py --specs docs/specs --tests tests e2e [--through B2]
+                          [--results unit.json e2e.xml]
 
 The format is sds-planning's: a README.md that is the entry point, and area
 files that hold decision tables and build items with numbered acceptance
@@ -20,22 +21,36 @@ unless a stage lists it.
 Given --tests, it also reads every file under those paths for criterion ids
 such as WID-30.AC6. Each one cited must exist, and every criterion of the
 items due by --through (the last stage, by default) must be cited at least
-once. An item listed in several stages is due at the last of them. A citation
-is not a pass: whether the cited tests pass is the runner's to say.
+once. An item listed in several stages is due at the last of them.
+
+In a JavaScript or TypeScript file only a test's title cites a criterion, and
+a test sds-testing's scan_tests.py finds unable to prove anything, or one
+marked expected to fail, covers none. In another language every citation
+counts, since the scan cannot read it; a document or a data file's never does.
+
+A citation is not a pass. Given --results, the reports the runners wrote for
+those tests, Jest's or Vitest's JSON or any runner's JUnit XML, each due
+criterion also needs a test citing it that passed, and none that failed.
 
 It needs only the standard library. It exits 0 when the set is consistent, 1
 when it found a defect, and 2 when it could not run: the directory or its
-README is missing or unreadable, a tests path does not exist, or --through
-names no stage. A check not run is never a pass, per **Keeping the suite
+README is missing or unreadable, a tests path does not exist, a report cannot
+be read, or --through names no stage. A check not run is never a pass, per **Keeping the suite
 honest** in sds-testing/SKILL.md.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sds-testing" / "scripts"))
+
+from scan_tests import READABLE, read_tests  # noqa: E402 - the path has to be set first
 
 STATUSES = ("Decided", "Pending", "Default")
 # A file longer than this is split, per **Spec files** in sds-planning.
@@ -73,6 +88,8 @@ ASK = re.compile(r"^[\w./-]+\.md \d+(?:, \d+)*$")
 FILE_RANGES = re.compile(r"^\s*- `([\w.-]+\.md)`:\s*(.*)$")
 STAGE = re.compile(r"^[*\s]*([\w.]+)")
 SKIPPED_DIRS = {".git", "node_modules"}
+# Files that only talk about tests: a coverage map, a report, a snapshot.
+NOT_TESTS = {".md", ".mdx", ".txt", ".json", ".xml", ".html", ".snap"}
 
 
 class Decision(NamedTuple):
@@ -490,9 +507,17 @@ class Specification:
                 and max(listing.stage for listing in self.stages_of(item)) <= through
                 for number in where.criteria]
 
-    def check_citations(self, files: list[Path], through: int) -> int:
+    def check_citations(self, files: list[Path], through: int,
+                        results: list[tuple[str, str]] | None = None) -> int:
+        """Find each due criterion no test covers; how many are due.
+
+        results are the runners' (title, outcome) pairs, when they are given."""
         cited: set[str] = set()
+        useless: dict[str, str] = {}   # a criterion, and the test that fails to cover it
+        useless_titles: set[str] = set()
         for path in files:
+            if path.suffix.lower() in NOT_TESTS:
+                continue
             try:
                 text = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
@@ -504,15 +529,60 @@ class Specification:
                     if not item or int(match.group(2)) not in item.criteria:
                         self.find(str(path), number, f"cites {reference}, which does not "
                                                      "exist")
-                    cited.add(reference)
+            if path.suffix.lower() not in READABLE:
+                cited |= self.cited_in(text)
+                continue
+            for test in read_tests(text):
+                if not test.why:
+                    cited |= self.cited_in(test.title)
+                    continue
+                useless_titles.add(test.title)
+                for reference in self.cited_in(test.title):
+                    useless[reference] = f"the test at {path}:{test.line} {test.why}"
+        passed: set[str] = set()
+        failed: set[str] = set()
+        for title, outcome in results or []:
+            if any(name and title.endswith(name) for name in useless_titles):
+                continue  # a runner reports a known defect's failure as a pass
+            if outcome in ("passed", "failed"):
+                (passed if outcome == "passed" else failed).update(self.cited_in(title))
         due = self.due(through)
         for reference in due:
+            problem = None
             if reference not in cited:
+                problem = useless.get(reference, "no test cites it")
+            elif results is not None and reference in failed:
+                problem = "a test citing it failed"
+            elif results is not None and reference not in passed:
+                problem = "no test citing it passed in the reports"
+            if problem:
                 where = self.items[reference.split(".")[0]]
                 self.find(where.file, where.line, f"{reference} is due by "
-                                                  f"{self.stages[through]}, but no test "
-                                                  "cites it")
+                                                  f"{self.stages[through]}, but {problem}")
         return len(due)
+
+    def cited_in(self, text: str) -> set[str]:
+        return {f"{match.group(1)}.AC{match.group(2)}" for match in self.citation.finditer(text)}
+
+
+def read_results(path: Path) -> list[tuple[str, str]]:
+    """Each test's title and outcome, from a Jest or Vitest JSON report, or a JUnit
+    XML one. Raises ValueError for a file that is neither."""
+    text = path.read_text(encoding="utf-8")
+    if text.lstrip().startswith("<"):
+        try:
+            cases = list(ElementTree.fromstring(text).iter("testcase"))
+        except ElementTree.ParseError as error:
+            raise ValueError(str(error)) from error
+        return [(case.get("name", ""),
+                 "failed" if case.find("failure") is not None or case.find("error") is not None
+                 else "skipped" if case.find("skipped") is not None else "passed")
+                for case in cases]
+    try:
+        return [(test["title"], test["status"]) for suite in json.loads(text)["testResults"]
+                for test in suite["assertionResults"]]
+    except (KeyError, TypeError) as error:
+        raise ValueError("neither a Jest or Vitest JSON report nor a JUnit XML one") from error
 
 
 def parse_ranges(text: str) -> list[tuple[int, int]]:
@@ -552,9 +622,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="files or directories whose criterion citations to check")
     parser.add_argument("--through",
                         help="the last stage whose criteria are due (default: the last)")
+    parser.add_argument("--results", nargs="+", type=Path,
+                        help="the runners' reports for those tests: Jest or Vitest JSON, "
+                             "or JUnit XML")
     args = parser.parse_args(argv)
-    if args.through and not args.tests:
-        parser.error("--through needs --tests")
+    if (args.through or args.results) and not args.tests:
+        parser.error("--through and --results need --tests")
 
     spec = Specification(args.specs)
     reason = spec.load()
@@ -573,8 +646,15 @@ def main(argv: list[str] | None = None) -> int:
                 return not_run(f"--through {args.through} names no stage of the build "
                                f"order ({', '.join(spec.stages)})")
             through = spec.stages.index(args.through)
+        results = [] if args.results else None
+        for path in args.results or []:
+            try:
+                results += read_results(path)
+            except (OSError, ValueError) as error:
+                return not_run(f"cannot read the report {path}: {error}")
         if through >= 0:
-            due = (spec.stages[through], spec.check_citations(test_files(args.tests), through))
+            due = (spec.stages[through],
+                   spec.check_citations(test_files(args.tests), through, results))
 
     for finding in spec.findings:
         print(finding)
@@ -586,7 +666,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"OK - {len(spec.decisions)} decisions, {len(spec.items)} items and {criteria} "
           "acceptance criteria, each defined once, with every reference resolved")
     if due:
-        print(f"OK - every acceptance criterion due by {due[0]} is cited: "
+        print(f"OK - every acceptance criterion due by {due[0]} is cited"
+              f"{' by a test that passed' if args.results else ''}: "
               f"{due[1]} of {due[1]}")
     return 0
 
