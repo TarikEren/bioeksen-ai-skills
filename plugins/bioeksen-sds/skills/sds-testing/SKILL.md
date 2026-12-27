@@ -312,11 +312,38 @@ the order of the stage plan's tasks:
 2. Implement it, following **The cycle** for the developer's own tests.
 3. Run the acceptance tests that cite it, through the results-only interface,
    filtered by its id.
-4. If they still fail for the behaviour, go on implementing. If a test seems
-   wrong, report it under **Disputes** and never change it. If they cannot
+4. If they still fail for the behaviour, go on implementing, up to three
+   attempts, per **When a criterion does not close**. If a test seems wrong, report it under **Disputes** and never change it. If they cannot
    run, fix the environment first: a test that did not run proved nothing.
 5. When they pass, the criterion is closed. Run the whole suite before taking
    the next.
+
+### When a criterion does not close
+
+A developer who sees only `wrong result` cannot tell a mistake of theirs from a
+wrong test or an unclear criterion, so trying again without end finds nothing.
+An attempt is a change made to close a criterion, and a run of its tests after
+it. **After the third attempt that leaves the same test failing, the developer
+stops** and reports:
+
+- the criterion and the test's title, with the kind of failure of each attempt;
+- what they take the criterion to require, in their own words;
+- what each attempt changed.
+
+They then go on to the next criterion that does not depend on it. Whoever runs
+the loop gives the report to the reviewer, the one role that reads both sides,
+who finds which it is:
+
+| What is wrong | What follows |
+|---|---|
+| The code | Feedback to the developer, per `sds-reviewing/references/feedback.md` |
+| The test | Feedback to the tester. The developer is told only that the criterion is open again |
+| The criterion | A question to its owner, per `sds-planning/SKILL.md`. Neither side settles it |
+
+The developer then has three more attempts. When those fail too, it goes to
+the user, with the finding, who decides what more the developer may be told.
+The count belongs to whoever runs the loop, since a role that starts afresh
+does not remember its earlier attempts.
 
 ### Parallel worktrees
 
@@ -333,7 +360,8 @@ checks the database's name and the schema's.
 
 A developer who believes a test is wrong reports it by its title; whoever runs
 the loop passes it on. Re-read the requirement: fix the test if it is wrong, or
-say which source makes it right.
+say which source makes it right. A developer needs no proof to report one: three
+attempts that fail are enough (**When a criterion does not close**).
 
 ## Where the expected value comes from
 

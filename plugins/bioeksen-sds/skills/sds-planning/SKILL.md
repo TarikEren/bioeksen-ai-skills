@@ -311,7 +311,11 @@ A stage is built in this loop. Each step's own skill is normative for it:
      then the tester writes the acceptance tests, blind to the code.
 5. **Review.** Per `sds-reviewing/SKILL.md`, whose reviewer proves each
    acceptance test that is new, or that a change since its last proof reaches,
-   by breaking its rule.
+   by breaking its rule. Its Critical and Major findings go back to their
+   owners, and the change is reviewed again. A finding still open after its
+   second review goes to the user, per **When it is not enough** in
+   `sds-reviewing/references/feedback.md`, and so does a stage that still has
+   one after its third.
 6. **Exit.** The stage ends when all of these hold:
    - the stage's exit criterion passes;
    - each acceptance criterion of its items has a test that passes, per the
