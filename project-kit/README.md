@@ -59,7 +59,7 @@ reads. `template/.claude/roles/` is what holds a role to that:
 | File | Does |
 |------|------|
 | `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, any write outside its own paths, every command but its own, and starting another agent |
-| `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them |
+| `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them. No message it shows holds a stack frame, a code frame or a file path |
 | `prove.py` | Gives a developer a throwaway copy to break a rule in, without the files their role does not see, and runs their tests there |
 | `roles.json` | The project's to fill in: each role's agent names, hidden paths, the paths it writes, its commands and the sds scripts it runs, the acceptance paths, and the test tiers |
 
