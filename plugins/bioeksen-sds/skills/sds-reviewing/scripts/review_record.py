@@ -2,6 +2,7 @@
 """Keep a review record's ids and proofs, and say what in it blocks a stage.
 
     python review_record.py new --record RECORD
+    python review_record.py close --record RECORD REVIEW
     python review_record.py fingerprint --specs SPECS --criterion WID-20.AC2 FILE ...
     python review_record.py check --specs SPECS --record RECORD ... 
                                   [--stage B2 --tests tests e2e]
@@ -10,6 +11,9 @@ RECORD is a reviewer's own folder, and SPECS the specification's directory.
 
 new prints an id for a review: six random characters, so that two branches
 reviewed at once never take the same one, as two that count would.
+
+close renames a review's file once the README has every finding in it as Fixed,
+and updates the record's links to it.
 
 fingerprint prints a proofs row's **Holds while** cell: the criterion and each
 file, with a hash of what it says now. A proof is tied to content because a
@@ -150,6 +154,33 @@ def check_findings(record: Path, blocking: list[str]) -> list[str]:
     return problems
 
 
+def close(record: Path, review: str) -> int:
+    """Rename a review whose findings are all fixed, and update the links to it."""
+    path = record / f"review_{review}.md"
+    if not re.fullmatch(r"\w+", review) or not path.is_file():
+        return not_run(f"{record} has no open review {review}")
+    readme = (record / "README.md").read_text(encoding="utf-8")
+    fixed = set()
+    for _, header, rows in tables(readme, (0, len(readme))):
+        if header[:1] == ["ID"] and "Status" in header:
+            fixed |= {found.group(0) for _, row in rows
+                      if len(row) >= len(header) and (found := ID.search(row[0]))
+                      and row[header.index("Status")].strip("* ").lower().startswith("fixed")}
+    left = [finding for finding in FINDING.findall(path.read_text(encoding="utf-8"))
+            if finding not in fixed]
+    for finding in left:
+        print(f"{path}: {finding} is not Fixed under Status at a glance")
+    if left:
+        return 1
+    link = re.compile(rb"(?<![\w-])" + re.escape(path.name.encode()))
+    for file in record.glob("*.md"):
+        text = file.read_bytes()
+        if link.search(text):
+            file.write_bytes(link.sub(b"fixed_" + path.name.encode(), text))
+    path.rename(record / f"fixed_{path.name}")
+    return 0
+
+
 def unproven(spec: Specification, stage: int, accepted: list[str], proofs: list[Proof],
              tests: list[Path]) -> tuple[list[str], int, list[Path]]:
     """Each criterion due at a stage, and each test citing one, that no standing
@@ -184,12 +215,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Keep a review record's ids and proofs.")
     commands = parser.add_subparsers(dest="command", required=True)
     new = commands.add_parser("new", help="print an id for a new review")
+    closes = commands.add_parser("close", help="rename a review whose findings are all fixed")
     prints = commands.add_parser("fingerprint", help="print a proof's Holds while cell")
     check = commands.add_parser("check", help="report what blocks a stage")
-    for command in (new, prints, check):
+    for command in (new, closes, prints, check):
         command.add_argument("--root", type=Path, default=Path.cwd(),
                              help="the repository's root (default: the working directory)")
     new.add_argument("--record", type=Path, required=True)
+    closes.add_argument("--record", type=Path, required=True)
+    closes.add_argument("review", help="the review's id")
     prints.add_argument("--criterion", action="append", required=True)
     prints.add_argument("files", nargs="+")
     for command in (prints, check):
@@ -210,6 +244,11 @@ def main(argv: list[str] | None = None) -> int:
             review = secrets.token_hex(3)
         print(review)
         return 0
+
+    if args.command == "close":
+        if not (args.record / "README.md").is_file():
+            return not_run(f"{args.record} has no README.md, the record's entry point")
+        return close(args.record, args.review)
 
     spec = Specification(args.specs)
     reason = spec.load()

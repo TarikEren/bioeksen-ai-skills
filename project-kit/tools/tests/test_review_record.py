@@ -164,6 +164,27 @@ class RecordTest(unittest.TestCase):
         self.write("record/review_a1b2c3.md", "### CR-a1b2c3-1 — a\n")
         self.assertBlocked("CR-a1b2c3-1", "Status at a glance")
 
+    def test_a_review_is_closed_once_every_finding_is_fixed(self):
+        text = "# Review a1b2c3\n\n### CR-a1b2c3-1 — a\n"
+        self.write("record/review_a1b2c3.md", text)
+        self.write("record/review_d4e5f6.md", "See [it](review_a1b2c3.md#x).\n")
+        close = ("close", "--record", str(self.root / "record"), "a1b2c3")
+        for row in ("| [CR-a1b2c3-1](review_a1b2c3.md#x) | a | Minor | **Open** |", ""):
+            self.readme(row)
+            status, out = self.run_script(*close)
+            self.assertEqual(status, 1, out)
+            self.assertIn("CR-a1b2c3-1", out)
+            self.assertTrue((self.root / "record/review_a1b2c3.md").exists())
+        self.readme("| [CR-a1b2c3-1](review_a1b2c3.md#x) | a | Minor | Fixed (x) |")
+        self.assertEqual(self.run_script(*close)[0], 0)
+        self.assertFalse((self.root / "record/review_a1b2c3.md").exists())
+        self.assertEqual((self.root / "record/fixed_review_a1b2c3.md").read_text("utf-8"), text)
+        for name in ("README.md", "review_d4e5f6.md"):
+            found = (self.root / "record" / name).read_text(encoding="utf-8")
+            self.assertIn("(fixed_review_a1b2c3.md#x)", found)
+        status, out = self.run_script(*close)
+        self.assertEqual(status, 2, out)
+
     def test_a_new_review_gets_an_id_no_branch_can_take_by_counting(self):
         ids = {self.run_script("new", "--record", str(self.root / "record"))[1].strip()
                for _ in range(20)}
