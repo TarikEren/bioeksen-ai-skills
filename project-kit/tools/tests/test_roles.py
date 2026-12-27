@@ -255,6 +255,22 @@ class GuardTest(ProjectTest):
             self.assertAllowed("code-reviewer", "Bash", command=f"python3 {script} --tests tests")
             self.assertRefused("developer", "Bash", command=f"python3 {script} --tests tests")
 
+    def test_a_reviewer_closes_only_its_own_record(self):
+        script = self.write(".bioeksen-sds/plugins/bioeksen-sds/skills/sds-reviewing/scripts/"
+                            "review_record.py", "x")
+        run, own = f"python3 {script}", "docs/review_findings/code-reviewer"
+        other = "docs/review_findings/db-reviewer"
+        for given in (f"close --record {own} a1", f"close --record={own} a1", f"close a1 --record {own}",
+                      f"check --specs docs/specs --record {own} {other}", f"new --record {own}"):
+            self.assertAllowed("code-reviewer", "Bash", command=f"{run} {given}")
+        for given in (f"close --record {other} a1", f"close --record={other} a1",
+                      f"close a1 --record {other}", f"close --rec {other} a1", f"close --rec={other} a1",
+                      f"close --record {own} --record {other} a1", f"close --record {own} --rec={other} a1",
+                      f"close --record {own}/../db-reviewer a1", "close --record src a1",
+                      f"close --root {other} --record {own} a1", f"-- close --record {other} a1",
+                      "close a1", "close --record"):
+            self.assertRefused("code-reviewer", "Bash", command=f"{run} {given}")
+
     def test_a_role_that_does_not_see_every_file_reads_nothing_through_git(self):
         config = json.loads((self.root / ".claude/roles/roles.json").read_text(encoding="utf-8"))
         config["roles"]["developer"]["commands"].append("git diff *")
@@ -501,7 +517,9 @@ class ResultsTest(ProjectTest):
     generatedMessage: true,
     code: 'ERR_ASSERTION',
     actual: 7,
-    expected: 41
+    expected: 41,
+    operator: 'strictEqual',
+    diff: 'simple'
   }
 }</failure></testcase><testcase name="top passes" classname="test"/>
         <testsuite name="group"><testsuite name="deep"><testcase name="inner" classname="test"/>
@@ -522,8 +540,22 @@ class ResultsTest(ProjectTest):
         self.tier(self.NODE, 1)
         out = self.results("--view", "tester")[1]
         self.assertIn("expected: 41", out)
-        for noise in ("Promise", "Test.run", "generatedMessage", "failureType", "ERR_TEST_FAILURE"):
+        for noise in ("Promise", "Test.run", "generatedMessage", "failureType", "ERR_", "cause:", "{",
+                      "operator", "diff:"):
             self.assertNotIn(noise, out)
+        self.assertEqual(out.count("Expected 41"), 1)
+        for text, expected in (
+                ("[Error: test failed] { code: 'ERR_TEST_FAILURE', cause: 'test failed', exitCode: 1 }",
+                 "test failed"),
+                ("Error [ERR_TEST_FAILURE]: a\n    at x (y.js:1:2) {\n  code: 'ERR_TEST_FAILURE',\n"
+                 "  cause: Error: a\n      at x (y.js:1:2) {\n    code: 'RES-4302'\n  }\n}",
+                 "Error: a\n      code: 'RES-4302'"),
+                ("Error [ERR_TEST_FAILURE]: a\n  code: 'ERR_TEST_FAILURE',\n"
+                 "  cause: Error: + {\n  +   operator: 'x'\n  + }\n      at x (y.js:1:2)\n}",
+                 "Error: + {\n    +   operator: 'x'\n    + }")):
+            self.tier(self.jest("tests/a.test.ts", ("a", "failed", text)), 1)
+            out = self.results("--view", "tester")[1]
+            self.assertIn(f"FAIL unit a\n    {expected}\n0 passed", out)
 
     def test_the_filter_goes_where_the_command_says(self):
         self.tier(self.jest("tests/a.test.ts", ("WID-1.AC1: a", "passed", "")))
