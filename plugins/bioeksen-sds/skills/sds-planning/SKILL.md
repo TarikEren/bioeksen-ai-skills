@@ -303,16 +303,36 @@ A stage is built in this loop. Each step's own skill is normative for it:
    `sds-testing/SKILL.md`:
    - tests first: the tester writes the acceptance tests from the criteria and
      the plan, blind to the code, and sees each fail for the missing
-     behaviour; then the developers make them pass, one criterion at a time,
-     blind to the tests;
+     behaviour; the code reviewer reviews them before any code is written, per
+     **Reviewing tests before implementation** in `sds-reviewing/SKILL.md`,
+     since a wrong test found later has already shaped the code; then the
+     developers make them pass, one criterion at a time, blind to the tests;
    - implementation first: the developers build to the criteria and the plan;
      then the tester writes the acceptance tests, blind to the code.
 5. **Review.** Per `sds-reviewing/SKILL.md`, whose reviewer proves each
    acceptance test that is new, or that a change since its last proof reaches,
    by breaking its rule.
-6. **Exit.** The stage's exit criterion passes; each acceptance criterion of
-   its items has a test that passes, per the checker's `--results`; and the coverage floor, the typecheck,
-   the linter and the production build pass.
+6. **Exit.** The stage ends when all of these hold:
+   - the stage's exit criterion passes;
+   - each acceptance criterion of its items has a test that passes, per the
+     checker's `--results`;
+   - each of those tests has a proof that still holds, and no Critical or Major
+     finding is open. The record check below exits 0 for every reviewer's
+     record;
+   - the coverage floor, the typecheck, the linter and the production build
+     pass.
+
+```bash
+python <sds-reviewing>/scripts/review_record.py check --specs <specs> --record <record> <record> \
+  --stage B2 --tests tests e2e
+```
+
+`<sds-reviewing>` is that skill's directory, and each `<record>` a reviewer's
+folder. Whoever runs the loop runs it, because no developer or tester may read
+the record. A pass without a proof is a claim nobody checked. A test the
+reviewer could not prove holds the stage until the user, given the reason,
+accepts it; its criterion then goes under `--accepted`, and the user's answer in
+the record.
 
 ## Checking
 
