@@ -123,6 +123,8 @@ rule. The criterion's hash covers the criterion, its item's rules and the
 decisions they cite, and not the item's other criteria. A file left out is a
 change nobody will see.
 
+- **Name the file of an open defect on the test's path** too, per **Proving the
+  tests** in `SKILL.md`, so that its fix ends the proof.
 - **Write a row only for a test you saw go red.** One you could not prove is
   under *Not verified*, and has no row.
 - **Replace the row** when a test is proven again. Version control keeps the

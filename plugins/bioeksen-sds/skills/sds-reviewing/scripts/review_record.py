@@ -3,8 +3,8 @@
 
     python review_record.py new --record RECORD
     python review_record.py fingerprint --specs SPECS --criterion WID-20.AC2 FILE ...
-    python review_record.py check --specs SPECS --record RECORD ... [--stage B2]
-                                  [--tests tests e2e]
+    python review_record.py check --specs SPECS --record RECORD ... 
+                                  [--stage B2 --tests tests e2e]
 
 RECORD is a reviewer's own folder, and SPECS the specification's directory.
 
@@ -22,11 +22,14 @@ check reports:
 - each open finding of a blocking severity (Critical and Major, by default);
 - an id two findings share, and a finding the README's status table lacks,
   which is what a badly resolved merge leaves;
-- with --stage, each criterion due at that stage that has no standing proof,
-  and with --tests, each test citing one that has none. --accepted names the
-  criteria the user let through unproven.
+- with --stage, each criterion due at that stage that has no standing proof, and
+  each test citing one that has none: a criterion with two tests needs both
+  proven. So --stage needs --tests, the acceptance tests' folders. --accepted
+  names the criteria the user let through unproven.
 
-It cannot tell whether a test was seen red, nor see a file a row does not name.
+It names each file that cites a due criterion in a language it cannot read,
+since it cannot tell whether each test there has a proof. Nor can it tell
+whether a test was seen red, or see a file a row does not name.
 It exits 0 when it reports nothing, 1 when it reports something, and 2 when it
 could not run. It needs only the standard library.
 """
@@ -148,22 +151,28 @@ def check_findings(record: Path, blocking: list[str]) -> list[str]:
 
 
 def unproven(spec: Specification, stage: int, accepted: list[str], proofs: list[Proof],
-             tests: list[Path]) -> list[str]:
+             tests: list[Path]) -> tuple[list[str], int, list[Path]]:
     """Each criterion due at a stage, and each test citing one, that no standing
-    proof covers. An earlier stage's were asked for when it ended."""
+    proof covers; how many tests it read, and the files citing one it could not.
+    An earlier stage's criteria were asked for when it ended."""
     standing = {proof.test for proof in proofs if not proof.broken}
     covered = {reference for test in standing for reference in spec.cited_in(test)}
     earlier = set(spec.due(stage - 1)) | set(accepted)
     due = [reference for reference in spec.due(stage) if reference not in earlier]
     problems = [f"{reference} is due at {spec.stages[stage]}, and has no proof that holds"
                 for reference in due if reference not in covered]
+    count, unread = 0, []
     for path in tests:
+        text = path.read_text(encoding="utf-8", errors="replace")
         if path.suffix.lower() not in READABLE:
+            if spec.cited_in(text) & set(due):
+                unread.append(path)
             continue
-        for test in read_tests(path.read_text(encoding="utf-8", errors="replace"), path.name):
+        for test in read_tests(text, path.name):
+            count += 1
             if spec.cited_in(test.title) & set(due) and test.title not in standing:
                 problems.append(f'{path}:{test.line}: "{test.title}" has no proof that holds')
-    return problems
+    return problems, count, unread
 
 
 def not_run(reason: str) -> int:
@@ -189,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--stage", help="the stage that ends, whose criteria must all be proven")
     check.add_argument("--accepted", nargs="+", default=[], metavar="CRITERION",
                        help="criteria the user accepted without a proof")
-    check.add_argument("--tests", type=Path, nargs="+", help="the acceptance tests' folders")
+    check.add_argument("--tests", type=Path, nargs="+", help="the acceptance tests' folders, which --stage needs")
     check.add_argument("--blocking", nargs="+", default=["Critical", "Major"],
                        help="the severities an open finding blocks at")
     args = parser.parse_args(argv)
@@ -224,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if (args.tests or args.accepted) and not args.stage:
         parser.error("--tests and --accepted need --stage")
+    if args.stage and not args.tests:
+        parser.error("--stage needs --tests: each test of a criterion needs its own proof")
     for record in args.record:
         if not (record / "README.md").is_file():
             return not_run(f"{record} has no README.md, the record's entry point")
@@ -241,8 +252,14 @@ def main(argv: list[str] | None = None) -> int:
     for reference in args.accepted:
         print(f"note: {reference} is accepted without a proof")
     if args.stage:
-        problems += unproven(spec, spec.stages.index(args.stage), args.accepted, proofs,
-                             test_files(args.tests or []))
+        found, count, unread = unproven(spec, spec.stages.index(args.stage), args.accepted, proofs,
+                                        test_files(args.tests))
+        if not count and not unread:
+            return not_run("--tests holds no acceptance test it can read")
+        problems += found
+        for path in unread:
+            print(f"note: {path} is in a language this cannot read: check that each of its tests "
+                  "has a proof")
     for problem in problems:
         print(problem)
     standing = sum(not proof.broken for proof in proofs)

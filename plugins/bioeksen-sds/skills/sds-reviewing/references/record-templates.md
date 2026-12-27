@@ -86,6 +86,19 @@ The log of every review, and the status of every finding: [README](README.md).
 **Verdict: <Approve | Approve with follow-ups | Request changes>.** <What
 blocks, or what comes first.>
 
+## Checks
+
+- `<command>`: <its result>.
+- Rules broken: <each rule, and the test that went red>. <n> proofs still stood.
+
+## Not reviewed
+
+- <paths in scope that belong to the other reviewer, naming it; or None>
+
+## Not verified
+
+- <what could not be checked or proven, why, and what would settle it; or None>
+
 ## Findings
 
 Line numbers are as of `<commit>`.
@@ -95,6 +108,10 @@ Line numbers are as of `<commit>`.
 ## Earlier findings
 
 - **CR-<review>-<n>:** <fixed in `<Change-Id>` | still open | regressed>.
+
+## Questions
+
+- <Q-n, as in the README; or None>
 ````
 
 ## `<record>/proofs.md`
@@ -114,11 +131,12 @@ Each test's last proof: the rule was broken there, and the test went red.
 ````markdown
 ### CR-<review>-<n> — <the defect, as a sentence>
 
-- **Status:** **Open** · **Severity:** <Critical | Major | Minor> · **Proposed rank:** <rank, if the backlog ranks> · **Found:** review <review> (<by whom; confirmed, reproduced, or Plausible and why>)
+- **Status:** **Open** · **Severity:** <Critical | Major | Minor> · **Proposed rank:** <rank, if the backlog ranks> · **Found:** review <review> (<by whom, and how>)
+- **Category:** <one of those `SKILL.md` § 8 lists> · **Owner:** <the role that fixes it> · **Confidence:** <**Confirmed** | **Plausible**, and its condition>
 - **Where:** `<path>:<line>`, `<symbol>`.
-- **Problem:**
-  - <the failure scenario: input or sequence, and the wrong result>
-  - <the evidence: lines, command output, the test that shows it>
+- **Rule:** <the skill section, convention, criterion or decision it breaks>
+- **Problem:** <the failure scenario: input or sequence, and the wrong result>
+- **Evidence:** <the lines, command output or test that shows it>
 - **Feedback to the <developer | tester>:** <what is wrong on their side, in general terms; no solution, and nothing of the other side>
 ````
 
