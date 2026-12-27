@@ -53,21 +53,23 @@ building a service.
 ## The role controls
 
 `sds-testing` and `sds-reviewing` have a developer who never sees the
-acceptance tests, a tester who never sees the code, and a review record neither
-reads. `template/.claude/roles/` is what holds a role to that:
+acceptance tests, a tester who never sees the code, and a reviewer who reads both,
+changes neither, and keeps a record the other two never read.
+`template/.claude/roles/` is what holds a role to that:
 
 | File | Does |
 |------|------|
 | `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, any write outside its own paths, every command but its own, and starting another agent |
 | `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them. No message it shows holds a stack frame, a code frame or a file path |
-| `prove.py` | Gives a developer a throwaway copy to break a rule in, without the files their role does not see, and runs their tests there |
-| `roles.json` | The project's to fill in: each role's agent names, hidden paths, the paths it writes, its commands and the sds scripts it runs, the acceptance paths, and the test tiers |
+| `prove.py` | Gives a developer or a reviewer a throwaway copy to break a rule in, without the files their role does not see, and runs the tests there |
+| `roles.json` | The project's to fill in: each role's agent names, hidden paths, the paths it writes, those it writes in a throwaway copy, its commands and the sds scripts it runs, the acceptance paths, and the test tiers |
 
 To set it up:
 
 1. Name the project's agents, paths and commands in `roles.json`. An agent it
-   does not name is not restricted. Under `writes`, list every folder the role
-   works in, such as the migrations', and no file that restricts it: not
+   does not name is not restricted, so name every reviewer: `{agent}` in a path
+   it writes is its own name, which is its folder in the review record. Under
+   `writes`, list every folder the role works in, such as the migrations', and no file that restricts it: not
    `package.json`, nor a runner's configuration. A command ending in ` *` takes
    arguments, so give it only to a script that checks its own.
 2. Give each tier its command, report and filter option, e.g.
@@ -75,19 +77,28 @@ To set it up:
    "--outputFile=.test-results/unit.json"], "report":
    ".test-results/unit.json", "filter": "--testNamePattern"}}`. A report holds
    the expected values the results leave out, so it is deleted once read and
-   hidden from both roles. Hide any other output a runner keeps, such as traces.
+   hidden from every role. Hide any other output a runner keeps, such as traces.
+   The filter goes last. A runner that takes no option after its files, as
+   Node's own, needs `"{filter}"` where it belongs: `["node", "--test",
+   "--test-reporter=junit", "--test-reporter-destination=.test-results/unit.xml",
+   "{filter}", "src/**/*.test.js"]` with `"filter": "--test-name-pattern"`. A
+   report that names no file, as Node's may, shows a developer only the kind of
+   failure, for their own tests too.
 3. Add the scripts the roles run: `test:results` as
    `python3 .claude/roles/test_results.py --view developer`,
-   `test:results:tester` with `--view tester`, and `test:prove` as
-   `python3 .claude/roles/prove.py`.
-4. As each role, try to read a file of the other side, and see it refused.
+   `test:results:tester` with `--view tester`, which the reviewer runs too,
+   `test:prove` as `python3 .claude/roles/prove.py --role developer`, and
+   `test:prove:reviewer` with `--role reviewer`.
+4. As the developer and the tester, try to read a file of the other side, and as
+   a reviewer to change one of either, and see each refused.
 
 A project whose scaffold already ships a hook and a results script keeps those,
 and leaves this folder out.
 
 **What it does not bound.** The guard bounds the tools an agent calls, not the
 code it writes: a developer's own unit test could still open an acceptance test
-when it runs. The review looks for that, and a checkout without the other
+when it runs, and a test a reviewer runs, or the copy it changes, could still
+write outside it. The review looks for that, and a checkout without the other
 side's files prevents it. The hook blocks a call when it fails to start only
 from Claude Code 2.1.295 on; on an earlier version, a machine without Python
 runs unguarded.

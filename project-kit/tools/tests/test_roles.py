@@ -196,10 +196,70 @@ class GuardTest(ProjectTest):
     def test_a_session_transcript_is_out_of_reach(self):
         self.assertRefused("developer", "Read", file_path="/home/u/.claude/projects/p/s.jsonl")
 
-    def test_a_reviewer_and_the_main_session_are_not_restricted(self):
-        for agent in (None, "code-reviewer", "Explore"):
+    def test_an_agent_no_role_names_and_the_main_session_are_not_restricted(self):
+        for agent in (None, "planner", "Explore"):
             self.assertAllowed(agent, "Read", file_path=str(self.root / "tests/a.test.ts"))
             self.assertAllowed(agent, "Bash", command="cat tests/a.test.ts | head")
+
+    def test_a_reviewer_reads_both_sides(self):
+        shutil.rmtree(self.root / ".git")
+        self.write(".git", "gitdir: elsewhere")  # as in a worktree
+        for name in ("src/a.ts", "tests/a.test.ts", "docs/review_findings/db-reviewer/README.md"):
+            self.assertAllowed("code-reviewer", "Read", file_path=str(self.root / name))
+        self.assertAllowed("db-reviewer", "Grep", pattern="x")
+        self.assertAllowed("code-reviewer", "Glob", pattern="**/*.ts")
+        self.assertRefused("code-reviewer", "Read", file_path=str(self.root / ".git"))
+
+    def test_a_reviewer_writes_only_its_own_record(self):
+        for name in ("src/a.ts", "src/new.ts", "tests/a.test.ts", "package.json", "docs/specs/README.md",
+                     ".claude/roles/roles.json", "docs/review_findings/db-reviewer/README.md"):
+            for tool in ("Write", "Edit"):
+                self.assertRefused("code-reviewer", tool, file_path=str(self.root / name))
+        for agent in ("code-reviewer", "db-reviewer", "plugin:db-reviewer"):
+            name = agent.rsplit(":", 1)[-1]
+            self.assertAllowed(agent, "Write", file_path=str(
+                self.root / f"docs/review_findings/{name}/review_a1b2c3.md"))
+        self.assertRefused("*-reviewer", "Write", file_path=str(
+            self.root / "docs/review_findings/db-reviewer/README.md"))
+
+    def test_a_reviewer_breaks_rules_only_in_a_copy(self):
+        copy = Path(tempfile.mkdtemp(prefix="sds-prove-")).resolve()
+        self.addCleanup(shutil.rmtree, copy, True)
+        shutil.copytree(self.root, copy, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git"))
+        (copy / "node_modules").symlink_to(self.root / "src", target_is_directory=True)
+        for name in ("src/a.ts", "db/migrations/1.sql", "tests/a.test.ts"):
+            self.assertAllowed("code-reviewer", "Edit", file_path=str(copy / name))
+        for name in ("node_modules/a.ts", ".claude/roles/roles.json"):
+            self.assertRefused("code-reviewer", "Edit", file_path=str(copy / name))
+        self.assertRefused("developer", "Edit", file_path=str(copy / "db/migrations/1.sql"))
+
+    def test_a_reviewer_runs_only_what_changes_nothing(self):
+        for command in ("git status --short", "git diff -M abc123", "git show HEAD:src/a.ts",
+                        "git log --oneline --no-merges abc..HEAD", "git diff HEAD~1 -- src",
+                        "git rev-parse HEAD", "git merge-base --is-ancestor abc HEAD",
+                        "pnpm run typecheck", "pnpm run test:results:tester --grep WID-1.AC1",
+                        "pnpm run test:prove:reviewer new"):
+            self.assertAllowed("code-reviewer", "Bash", command=command)
+        for command in ("echo x > src/a.ts", "sed -i s/a/b/ src/a.ts", "tee src/a.ts",
+                        "git diff --output=src/a.ts", "git log -p --output src/a.ts",
+                        "git show --outp=src/a.ts", "git checkout src/a.ts", "git stash",
+                        "git commit -m x", "git add -A", "git reset --hard", "pnpm run build",
+                        "cd ~root", "git diff ~/x", "git -c alias.x=!id x"):
+            self.assertRefused("code-reviewer", "Bash", command=command)
+
+    def test_a_reviewer_runs_the_records_scripts(self):
+        base = ".bioeksen-sds/plugins/bioeksen-sds/skills"
+        for skill, name in (("sds-reviewing", "review_record"), ("sds-planning", "check_specs"),
+                            ("sds-testing", "scan_tests")):
+            script = self.write(f"{base}/{skill}/scripts/{name}.py", "x")
+            self.assertAllowed("code-reviewer", "Bash", command=f"python3 {script} --tests tests")
+            self.assertRefused("developer", "Bash", command=f"python3 {script} --tests tests")
+
+    def test_a_role_that_does_not_see_every_file_reads_nothing_through_git(self):
+        config = json.loads((self.root / ".claude/roles/roles.json").read_text(encoding="utf-8"))
+        config["roles"]["developer"]["commands"].append("git diff *")
+        self.write(".claude/roles/roles.json", json.dumps(config))
+        self.assertRefused("developer", "Bash", command="git diff HEAD")
 
     def test_a_broken_configuration_refuses_rather_than_allows(self):
         self.write(".claude/roles/roles.json", "{")
@@ -234,8 +294,9 @@ class ProveTest(ProjectTest):
                                     "filter": "-t"}}
         self.write(".claude/roles/roles.json", json.dumps(config))
 
-    def prove(self, *args: str) -> tuple[int, str]:
-        done = subprocess.run([sys.executable, str(self.root / ".claude/roles/prove.py"), *args],
+    def prove(self, *args: str, role: str = "developer") -> tuple[int, str]:
+        done = subprocess.run([sys.executable, str(self.root / ".claude/roles/prove.py"),
+                               "--role", role, *args],
                               cwd=self.root, text=True, capture_output=True)
         return done.returncode, done.stdout + done.stderr
 
@@ -256,6 +317,28 @@ class ProveTest(ProjectTest):
         self.assertEqual(self.prove("remove", str(copy))[0], 0)
         self.assertFalse(copy.exists())
         self.assertTrue((self.root / "node_modules/x/index.js").is_file())
+
+    def test_a_reviewers_copy_holds_both_sides_and_shows_every_message(self):
+        runner = self.root / "runner.py"
+        runner.write_text(runner.read_text(encoding="utf-8").replace("src/a.test.ts", "tests/a.test.ts")
+                          .replace("expect 1", "Expected: 41"), encoding="utf-8")
+        status, out = self.prove("new", role="reviewer")
+        self.assertEqual(status, 0, out)
+        copy = Path(out.strip().splitlines()[-1])
+        self.addCleanup(shutil.rmtree, copy, True)
+        self.assertTrue((copy / "tests/a.test.ts").is_file())
+        self.assertFalse((copy / ".env").exists())
+        (copy / "src/a.ts").write_text("broken", encoding="utf-8")
+        status, out = self.prove("run", str(copy), role="reviewer")
+        self.assertEqual(status, 1, out)
+        self.assertIn("Expected: 41", out)
+        self.assertNotIn("Expected: 41", self.prove("run", str(copy))[1])
+
+    def test_a_role_cannot_take_another(self):
+        for extra in (("--role", "reviewer"), ("--role=reviewer",)):
+            status, out = self.prove("new", *extra)
+            self.assertEqual(status, 2, out)
+            self.assertNotIn("sds-prove-", out)
 
     def test_only_a_copy_it_made_is_run_or_removed(self):
         for action in ("run", "remove"):

@@ -62,7 +62,9 @@ of `${CLAUDE_SKILL_DIR}`, which is this skill's own directory.
   report; someone else decides and fixes. You are the one role that reads both
   sides, so anything you wrote on one would be fitted to the other. The
   throwaway copy of **Proving the tests** is the only place you change a file,
-  and nothing in it is kept.
+  and nothing in it is kept. The project kit's hook holds a reviewer to that:
+  its role writes its own folder of the record and such a copy, and nothing else.
+  A project without the hook has only this instruction, and the report says so.
 - **You review the whole diff**, the source code and the tests alike.
 - **The author's account is a claim.** "tsc passes", "added tests",
   "authorised in the service": check each one.
@@ -251,7 +253,8 @@ per **A test that cannot fail proves nothing** in `sds-testing/SKILL.md`:
 2. **Break the rule in a throwaway copy**, for each acceptance test that
    is new or whose proof is stale, per **Which tests to prove** in
    `references/diff-reviews.md`: the test, its criterion or the code behind its
-   rule changed since. An unchanged test with a standing proof is not reviewed
+   rule changed since. The project kit's `test:prove:reviewer` makes the copy,
+   runs the tests in it and removes it; edit its files by their paths there. An unchanged test with a standing proof is not reviewed
    again. Do the same for every other new or changed test of a security,
    data-integrity or money rule. For the rest, check the rule and the failure
    the developer reported, and break a sample of them yourself.
@@ -322,12 +325,15 @@ Do not report:
 
 Run only commands that leave the working tree as you found it:
 
-- `git status`, `git diff`, `git log`, `git show`, `git rev-parse`;
+- `git status`, `git diff`, `git log`, `git show`, `git rev-parse`,
+  `git merge-base`, none with `--output`, which writes a file;
 - the project's typecheck;
 - the project's linter with the changed paths;
-- the tests covering the change: in the stage loop, through the
-  results-only interface, which reviewers may also run directly with the
-  runners.
+- the tests covering the change: in the stage loop, through the results-only
+  interface, in the view that shows every message. Where no hook limits the
+  reviewer, the runners may be run directly too, never with an option that
+  writes, such as a snapshot update;
+- the scripts this skill names.
 
 Never do any of the following:
 - stage, commit, checkout, stash, reset or clean;
@@ -555,8 +561,9 @@ next reader will look:
 
 ## 15. Closing, citing and correcting
 
-- **Close a review** when every finding in it is `Fixed`: rename it
-  `<record>/fixed_review_<review>.md` and update every link to it. A finding that is
+- **Close a review** when every finding in it is `Fixed`:
+  `scripts/review_record.py close --record <record> <review>` renames it
+  `<record>/fixed_review_<review>.md` and updates the record's links to it. A finding that is
   `Tracked` or `Won't fix` keeps its review open.
 - **Cite findings by ID** in code, tests and commits, in the form the project
   uses. A commit that fixes a finding names it in its footer, as the issue

@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Give a developer a throwaway copy of the project to break a rule in, per
-**A test that cannot fail proves nothing** in sds-testing.
+"""Give a developer or a reviewer a throwaway copy of the project to break a rule
+in, per **A test that cannot fail proves nothing** in sds-testing.
 
-    python prove.py new                        # prints the copy's path
-    python prove.py run COPY [TIER ...] [--grep PATTERN]
-    python prove.py remove COPY
+    python prove.py --role ROLE new            # prints the copy's path
+    python prove.py --role ROLE run COPY [TIER ...] [--grep PATTERN]
+    python prove.py --role ROLE remove COPY
 
 The copy is outside the repository and holds the working tree as it is, without
-what git ignores and without the files the developer's role does not see. The
-dependencies are linked from the working tree, not installed again. run prints
-the results as a developer sees them. Break the rule in the copy's own code,
-see the test go red, and remove the copy.
+what git ignores and without the files the role does not see. The dependencies
+are linked from the working tree, not installed again. run prints the results as
+the role sees them: a reviewer sees every message. Break the rule in the copy's
+own code, see the test go red, and remove the copy.
+
+The project's script gives --role, and a second one is refused, so that a role
+cannot take another's view.
 
 It exits 0 when it did what was asked, run as test_results.py does, and 2 when
 it could not.
@@ -28,16 +31,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PREFIX = "sds-prove-"
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True  # nothing is added to the project's own folder
 
-from role_guard import is_hidden, with_reports  # noqa: E402 - the path above is set first
+from role_guard import (  # noqa: E402 - the path above is set first
+    COPY as PREFIX, is_hidden, with_reports)
 
 
-def make() -> Path:
+def make(name: str) -> Path:
     configuration = json.loads((HERE / "roles.json").read_text(encoding="utf-8"))
-    role = with_reports(configuration["roles"]["developer"], configuration)
+    role = with_reports(configuration["roles"][name], configuration)
     listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
     copy = Path(os.path.realpath(tempfile.mkdtemp(prefix=PREFIX)))
@@ -69,15 +72,18 @@ def made_here(given: str) -> Path | None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="A throwaway copy to break a rule in.",
                                      allow_abbrev=False)
+    parser.add_argument("--role", action="append", choices=("developer", "reviewer"), required=True)
     parser.add_argument("action", choices=("new", "run", "remove"))
     parser.add_argument("copy", nargs="?", help="the path new printed")
     parser.add_argument("tiers", nargs="*")
     parser.add_argument("--grep")
     args = parser.parse_args()
+    if len(args.role) > 1:
+        parser.error("--role is the project's to give, once")
     if args.action == "new":
         try:
-            print(make())
-        except (OSError, subprocess.CalledProcessError) as error:
+            print(make(args.role[0]))
+        except (OSError, KeyError, subprocess.CalledProcessError) as error:
             print(f"NOT RUN - the copy could not be made: {error}")
             return 2
         return 0
@@ -88,8 +94,9 @@ def main() -> int:
     if args.action == "remove":
         shutil.rmtree(copy)
         return 0
+    view = "tester" if args.role[0] == "reviewer" else "developer"
     return subprocess.run(
-        [sys.executable, str(copy / ".claude/roles/test_results.py"), "--view", "developer",
+        [sys.executable, str(copy / ".claude/roles/test_results.py"), "--view", view,
          *args.tiers, *(["--grep", args.grep] if args.grep else [])], cwd=copy).returncode
 
 

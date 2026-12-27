@@ -33,8 +33,9 @@ Another Next.js app maps the names below to its own.
 - **Red for the right reason**, under tests first: the skeleton's
   not-implemented error is
   `NotImplemented`.
-- **Commands:** `pnpm run typecheck`; `pnpm run lint` with the changed paths;
-  the tests through `test:results`. Never run `next build` unless asked.
+- **Commands:** `pnpm run typecheck`; `pnpm run lint`, with the changed paths where the hook allows them;
+  the tests through `test:results:tester`, and a rule broken in the copy
+  `test:prove:reviewer` makes, where the project has the kit's. Never run `next build` unless asked.
 - **The record:** each reviewer's folder carries its agent's name, in the place
   **Documents** in `sds-project/SKILL.md` gives. The developer roles and
   `qa-engineer` are denied read access to the whole record, both reviewers'
