@@ -324,7 +324,8 @@ A stage is built in this loop. Each step's own skill is normative for it:
      finding is open. The record check below exits 0 for every reviewer's
      record;
    - the coverage floor, the typecheck, the linter and the production build
-     pass.
+     pass. Whoever runs the loop runs them here, whatever a role reported: the
+     reviewer does not build, and a developer's build came before the last fix.
 
 ```bash
 python <sds-reviewing>/scripts/review_record.py check --specs <specs> --record <record> <record> \

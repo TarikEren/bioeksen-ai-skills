@@ -75,8 +75,10 @@ describes it).
 ## Proving a test
 
 - **The throwaway copy** is a copy of the working tree outside the repository,
-  with its own install from the lockfile. A developer runs `test:results` in
-  it; a reviewer may run the runners directly.
+  with its own install from the lockfile, or with the working tree's
+  dependencies linked where the change leaves them alone. A developer runs
+  `test:results` in it, through `test:prove` where the project has the kit's; a
+  reviewer may run the runners directly.
 - **Where the project has StrykerJS**, it does the breaking: it changes code in
   a sandbox copy of its own, and reports each change no test noticed. Limit it
   to the changed lines, e.g.

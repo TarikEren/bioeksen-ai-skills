@@ -15,7 +15,9 @@ message.
 
 The project's script gives --view, and a second one is refused, so that a role
 cannot add its own. It exits 0 when every test passed, 1 when one failed or a
-file did not load, and 2 when a tier did not run.
+file did not load, and 2 when a tier did not run or no tier found a test. A
+tier without a test yet is said, and fails nothing. Each report is deleted once
+read, because it holds what this output leaves out.
 """
 from __future__ import annotations
 
@@ -100,9 +102,8 @@ def run_tier(tier: dict, grep: str | None) -> tuple[list[Outcome], int]:
     if not report.is_file():
         raise ValueError("its runner wrote no report")
     text = report.read_text(encoding="utf-8", errors="replace")
+    report.unlink()  # it holds what this output leaves out
     outcomes = read_junit(text) if text.lstrip().startswith("<") else read_jest(json.loads(text))
-    if not outcomes:
-        raise ValueError("it found no test")
     return outcomes, status
 
 
@@ -143,6 +144,9 @@ def main() -> int:
             print(f"NOT RUN {name}: {reason}")
             not_run.append(name)
             continue
+        if not outcomes:
+            print(f"NO TEST {name}")
+            continue
         for outcome in outcomes:
             counts[outcome.status] += 1
             show(name, outcome, args.view[0] == "tester"
@@ -152,6 +156,9 @@ def main() -> int:
             broken.append(name)
     print(f"{counts['PASS']} passed, {counts['FAIL']} failed, {counts['SKIP']} skipped"
           + (f", not run: {', '.join(not_run)}" if not_run else ""))
+    if not any(counts.values()):
+        print("NOT RUN - no tier found a test")
+        return 2
     return 2 if not_run else 1 if counts["FAIL"] or broken else 0
 
 

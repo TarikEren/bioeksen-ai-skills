@@ -58,21 +58,28 @@ reads. `template/.claude/roles/` is what holds a role to that:
 
 | File | Does |
 |------|------|
-| `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, every command but its own, and starting another agent |
+| `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, any write outside its own paths, every command but its own, and starting another agent |
 | `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them |
-| `roles.json` | The project's to fill in: each role's agent names, hidden paths and commands, the acceptance paths, and the test tiers |
+| `prove.py` | Gives a developer a throwaway copy to break a rule in, without the files their role does not see, and runs their tests there |
+| `roles.json` | The project's to fill in: each role's agent names, hidden paths, the paths it writes, its commands and the sds scripts it runs, the acceptance paths, and the test tiers |
 
 To set it up:
 
 1. Name the project's agents, paths and commands in `roles.json`. An agent it
-   does not name is not restricted.
+   does not name is not restricted. Under `writes`, list every folder the role
+   works in, such as the migrations', and no file that restricts it: not
+   `package.json`, nor a runner's configuration. A command ending in ` *` takes
+   arguments, so give it only to a script that checks its own.
 2. Give each tier its command, report and filter option, e.g.
    `{"unit": {"command": ["pnpm", "exec", "jest", "--json",
    "--outputFile=.test-results/unit.json"], "report":
-   ".test-results/unit.json", "filter": "--testNamePattern"}}`.
-3. Add the two scripts the roles run: `test:results` as
-   `python3 .claude/roles/test_results.py --view developer`, and
-   `test:results:tester` with `--view tester`.
+   ".test-results/unit.json", "filter": "--testNamePattern"}}`. A report holds
+   the expected values the results leave out, so it is deleted once read and
+   hidden from both roles. Hide any other output a runner keeps, such as traces.
+3. Add the scripts the roles run: `test:results` as
+   `python3 .claude/roles/test_results.py --view developer`,
+   `test:results:tester` with `--view tester`, and `test:prove` as
+   `python3 .claude/roles/prove.py`.
 4. As each role, try to read a file of the other side, and see it refused.
 
 A project whose scaffold already ships a hook and a results script keeps those,

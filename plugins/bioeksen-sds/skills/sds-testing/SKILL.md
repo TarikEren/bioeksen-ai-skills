@@ -317,6 +317,9 @@ the order of the stage plan's tasks:
    run, fix the environment first: a test that did not run proved nothing.
 5. When they pass, the criterion is closed. Run the whole suite before taking
    the next.
+6. When the last criterion of the task is closed, run the production build. A
+   build can fail where every test passes, and the developer is the one who can
+   fix it.
 
 ### When a criterion does not close
 
@@ -588,6 +591,9 @@ code exists, prove each new or changed test, in either order:
    branch's result. Change nothing else, and never the test.
 3. **Run the test there.** It must go red on the rule's own assertion, not a
    setup error, a missing mock or a type error.
+   The project kit's `test:prove` does this for a developer: `new` makes the
+   copy without the files their role does not see, `run` runs their tests in
+   it, and `remove` deletes it.
 4. **Delete the copy**, and report the rule broken and the failure seen.
 
 A test that stays green with its rule broken proves nothing. Correct it or

@@ -9,8 +9,12 @@ Any other agent, and the main session, is not restricted.
 A restricted agent:
 - reads, writes and searches no hidden path, wherever a link or a .. leads, in
   the repository, in any service of it, or in a copy of the project elsewhere;
+- writes only under its own paths, so that it cannot change what restricts it:
+  this folder, the settings, the package scripts, or a runner's configuration;
 - searches no folder that holds a hidden path, since the results would show it;
-- runs only the commands listed, whole words, with no shell syntax beside them;
+- runs only the commands listed, and the sds skills' scripts it is given, with
+  no shell syntax outside quotes. A command takes arguments only where its entry
+  ends in *, and git only the options that show no file's content;
 - starts no other agent, which would not be restricted, and uses no tool this
   file does not know.
 
@@ -27,6 +31,7 @@ import os
 import re
 import shlex
 import sys
+import tempfile
 from pathlib import Path
 
 CONFIGURATION = Path(__file__).resolve().parent / "roles.json"
@@ -35,9 +40,22 @@ FILE_TOOLS = {"Read": "file_path", "Edit": "file_path", "Write": "file_path",
 # They reach no file and start no agent.
 HARMLESS = {"Skill", "ToolSearch", "TodoWrite", "TaskCreate", "TaskGet", "TaskList",
             "TaskUpdate", "WebSearch", "WebFetch", "AskUserQuestion", "StructuredOutput"}
-SHELL_SYNTAX = re.compile(r"[;&|<>`$\n\r(){}]")
+# What is special to a shell outside quotes, and what still is inside double ones.
+UNQUOTED = set(";&|<>`$\n\r(){}*?[]~#!\\")
+IN_DOUBLE_QUOTES = set("`$")
+# Git's options that print nothing of a file, and whether each takes a value.
+GIT = {
+    "status": {"-s": False, "--short": False, "-b": False, "--branch": False,
+               "--porcelain": False},
+    "add": {"-A": False, "--all": False, "-u": False, "--update": False, "--": False},
+    "commit": {"-m": True, "--message": True, "-F": True, "--file": True, "-q": False,
+               "--quiet": False},
+}
+MESSAGE = {"-m", "--message", "-F", "--file"}
+SKILL_SCRIPT = re.compile(r"/skills/sds-[a-z-]+/scripts/([a-z_]+\.py)$")
 # Git's own store holds every side's files, and a transcript what other agents read.
 ALWAYS_HIDDEN = (".git", ".git/**")
+NEVER_WRITTEN = {".git", ".claude", ".bioeksen", ".bioeksen-sds"}
 TRANSCRIPTS = "/.claude/projects/"
 SKIPPED_DIRS = {".git", "node_modules", ".next", "dist", "build", ".venv", "__pycache__"}
 
@@ -76,6 +94,8 @@ def resolve(name: str, cwd: Path) -> Path:
 
 def hidden_below(folder: Path, role: dict) -> Path | None:
     """A hidden file under a folder, if there is one."""
+    if is_hidden(folder, role):
+        return folder
     for parent, names, files in os.walk(folder):
         names[:] = [name for name in names if name not in SKIPPED_DIRS]
         for name in files:
@@ -90,25 +110,112 @@ def check_search(tool: str, given: dict, cwd: Path, role: dict) -> None:
         fixed = re.split(r"[*?\[{]", given.get("pattern", ""), maxsplit=1)[0]
         start = os.path.join(start, fixed.rpartition("/")[0] or ("/" if fixed[:1] == "/" else "."))
     folder = resolve(start, cwd)
-    if is_hidden(folder, role) or (folder.is_dir() and hidden_below(folder, role)):
+    if hidden_below(folder, role):
         raise Refused("this search covers files your role does not see: search a folder of your "
                       "own side, given as its path")
 
 
+def has_shell_syntax(command: str) -> bool:
+    """Whether a shell would do more with a command than run it with its words."""
+    quote, escaped = "", False
+    for character in command:
+        if escaped:
+            if character == "\n":
+                return True  # the shell joins the lines, and the words here would not
+            escaped = False
+        elif quote == '"' and character == "\\":
+            escaped = True
+        elif quote:
+            if character == quote:
+                quote = ""
+            elif quote == '"' and character in IN_DOUBLE_QUOTES:
+                return True
+        elif character in "'\"":
+            quote = character
+        elif character in UNQUOTED:
+            return True
+    return False
+
+
+def check_git(words: list[str]) -> list[str]:
+    """The files a git command names, once each of its options is known to be safe."""
+    options, files, given = GIT.get(words[1], {}), [], set()
+    rest = iter(words[2:])
+    for word in rest:
+        name, joined, value = word.partition("=") if word.startswith("--") else (word, "", "")
+        if not word.startswith("-"):
+            if words[1] == "commit":
+                raise Refused("git commit takes no file here: stage it with git add")
+            files.append(word)
+            continue
+        if name not in options or (joined and not options[name]):
+            raise Refused(f"git {words[1]} takes only {', '.join(options)} here: another option "
+                          "may show files your role does not see")
+        given.add(name)
+        if options[name]:
+            value = value if joined else next(rest, "")
+            files += [value] if name in ("-F", "--file") else []
+    if words[1] == "commit" and not given & MESSAGE:
+        raise Refused("give the commit's message with -m or -F")
+    return files
+
+
+def is_sds_script(words: list[str], cwd: Path, role: dict) -> bool:
+    """Whether a command runs a script of the sds skills that the role is given, from
+    the installed plugin or the project's own checkout of it."""
+    if len(words) < 2 or words[0] not in ("python", "python3"):
+        return False
+    script = resolve(words[1], cwd)
+    found = SKILL_SCRIPT.search(script.as_posix())
+    if not found or found.group(1) not in role.get("scripts", []):
+        return False
+    settings = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    trusted = [resolve("plugins", Path(settings)),
+               *(home / ".bioeksen-sds" for home in homes(resolve(".", cwd)))]
+    return any(script.is_relative_to(folder) for folder in trusted)
+
+
 def check_command(command: str, cwd: Path, role: dict) -> None:
-    allowed = ", ".join(role["commands"])
-    if SHELL_SYNTAX.search(command):
-        raise Refused(f"your role runs one plain command at a time, with no shell syntax: {allowed}")
+    allowed = ", ".join(entry.removesuffix(" *") for entry in role["commands"])
+    if has_shell_syntax(command):
+        raise Refused("your role runs one plain command at a time, with no shell syntax outside "
+                      "quotes. Write a commit message in quotes, over several lines if need be, "
+                      f"and not as $(...). Your commands: {allowed}")
     try:
         words = shlex.split(command)
     except ValueError as error:
         raise Refused(f"the command could not be read: {error}") from error
-    if not any(words[:len(prefix)] == prefix for prefix in map(shlex.split, role["commands"])):
-        raise Refused(f"your role runs only: {allowed}")
-    for word in words:
+    if is_sds_script(words, cwd, role):
+        for word in words[2:]:
+            if hidden_below(resolve(word.rpartition("=")[2], cwd), role):
+                raise Refused("the script would read files your role does not see: name your own")
+        files = words[2:]
+    else:
+        for entry in role["commands"]:
+            prefix = shlex.split(entry.removesuffix(" *"))
+            if words == prefix or (entry.endswith(" *") and words[:len(prefix)] == prefix):
+                break
+        else:
+            raise Refused(f"your role runs only: {allowed}")
+        files = check_git(words) if words[0] == "git" else words
+    for word in files:
         for part in {word, word.partition("=")[2]} - {""}:
             if is_hidden(resolve(part, cwd), role):
                 raise Refused("the command names a file your role does not see")
+
+
+def check_write(path: Path, role: dict) -> None:
+    """Refuse a write outside the role's own paths. A scratch file, in the
+    system's temporary folder and in no project, is anyone's."""
+    above = homes(path)
+    if not NEVER_WRITTEN & set(path.parts[len(above[-1].parts):] if above else path.parts):
+        if any(matches(path.relative_to(home).as_posix().casefold(), role.get("writes", []))
+               for home in above):
+            return
+        if not above and path.is_relative_to(os.path.realpath(tempfile.gettempdir())):
+            return
+    raise Refused(f"your role writes only {', '.join(role.get('writes', []))}: report what else "
+                  "needs changing")
 
 
 def role_of(agent: str, roles: dict) -> dict | None:
@@ -117,19 +224,30 @@ def role_of(agent: str, roles: dict) -> dict | None:
                  if any(fnmatch.fnmatchcase(name, pattern) for pattern in role["agents"])), None)
 
 
+def with_reports(role: dict, configuration: dict) -> dict:
+    """The role, with each tier's report hidden: it holds what the results leave out."""
+    reports = [tier["report"] for tier in configuration.get("tiers", {}).values()]
+    return {**role, "hidden": [*role["hidden"], *reports]}
+
+
 def check(event: dict) -> None:
     agent = event.get("agent_type")
     if not agent:
         return
-    role = role_of(agent, json.loads(CONFIGURATION.read_text(encoding="utf-8"))["roles"])
+    configuration = json.loads(CONFIGURATION.read_text(encoding="utf-8"))
+    role = role_of(agent, configuration["roles"])
     if role is None:
         return
+    role = with_reports(role, configuration)
     tool, given = event["tool_name"], event.get("tool_input") or {}
     cwd = Path(event.get("cwd") or os.getcwd())
     if tool in FILE_TOOLS:
-        if is_hidden(resolve(given[FILE_TOOLS[tool]], cwd), role):
+        path = resolve(given[FILE_TOOLS[tool]], cwd)
+        if is_hidden(path, role):
             raise Refused("your role does not see this file: work from the specification, the "
                           "stage plan and the test results")
+        if tool != "Read":
+            check_write(path, role)
     elif tool in ("Grep", "Glob"):
         check_search(tool, given, cwd, role)
     elif tool == "Bash":
