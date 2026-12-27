@@ -9,7 +9,8 @@ Another Next.js app maps the names below to its own.
   lives, its severity scale, how findings are cited, and what a review covers
   by default. Read it first.
 - **The reviewers** are the `code-reviewer` and `db-reviewer`
-  agents. The planner runs the loop and routes each finding.
+  agents. The planner runs the loop and passes each finding's
+  feedback to its owner, per `references/feedback.md`.
 - **The skills for the code under review** are `sds-nextjs-frontend` and
   `sds-nextjs-backend`. Each pass checks these sections:
 
@@ -35,4 +36,5 @@ Another Next.js app maps the names below to its own.
 - **Commands:** `pnpm run typecheck`; `pnpm run lint` with the changed paths;
   the tests through `test:results`. Never run `next build` unless asked.
 - **The record:** each reviewer's folder is `docs/review_findings/<reviewer>/`,
-  for example `docs/review_findings/code-reviewer/`.
+  for example `docs/review_findings/code-reviewer/`. The developer roles and
+  `qa-engineer` are denied read access to `docs/review_findings/`.

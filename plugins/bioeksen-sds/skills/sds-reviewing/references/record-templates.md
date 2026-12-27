@@ -117,7 +117,7 @@ Each test's last proof: the rule was broken there, and the test went red.
 - **Problem:**
   - <the failure scenario: input or sequence, and the wrong result>
   - <the evidence: lines, command output, the test that shows it>
-- **Fix:** <what should change, described>
+- **Feedback to the <developer | tester>:** <what is wrong on their side, in general terms; no solution, and nothing of the other side>
 ````
 
 A later review's note, added at the end of the finding:

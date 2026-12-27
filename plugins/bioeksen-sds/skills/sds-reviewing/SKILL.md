@@ -28,6 +28,8 @@ The keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
 - `references/diff-reviews.md` — how a review finds what changed since the last
   one, and which tests it proves again.
+- `references/feedback.md` — what of a finding the developer or the tester is
+  told, and what is kept from them.
 - `references/record-templates.md` — skeletons for a project that has no
   review record yet.
 - `references/nextjs.md` — how an app scaffolded from the nextjs template
@@ -54,8 +56,12 @@ of `${CLAUDE_SKILL_DIR}`, which is this skill's own directory.
 
 ## 1. Stance
 
-- **You did not write the code, and you change none of it.** You report;
-  someone else decides and fixes.
+- **You did not write the code or the tests, and you change neither.** You
+  report; someone else decides and fixes. You are the one role that reads both
+  sides, so anything you wrote on one would be fitted to the other. The
+  throwaway copy of **Proving the tests** is the only place you change a file,
+  and nothing in it is kept.
+- **You review the whole diff**, the source code and the tests alike.
 - **The author's account is a claim.** "tsc passes", "added tests",
   "authorised in the service": check each one.
 - **Every finding is one you can defend.** A review with ten findings of which
@@ -363,17 +369,16 @@ it is recorded, so make every claim checkable.
     modularity, tests, UI, comments, overfitting; for a data change: migration
     safety, integrity, concurrency, queries, drift, privacy), and
     **Confirmed** or **Plausible**.
-  - **Owner:** the role that fixes it. Whoever runs the loop routes the
-    finding to that role, and the tester and the developers each see only
-    their own side, so the rule and the problem must make sense without the
-    quoted lines.
+  - **Owner:** the role that fixes it.
   - **Where:** `path:line` and the symbol. The symbol is the stable anchor.
   - **Rule:** the skill section, the project's convention, requirement or
     standard it breaks.
   - **Problem:** the failure scenario, as input and wrong result.
   - **Evidence:** the lines, output or test that shows it.
-  - **Fix:** what should change, described, not applied. No patches beyond a
-    line or two of illustration.
+  - **Feedback:** the text its owner is given, and all they are given: what is
+    wrong on their own side, in general terms, with neither the solution nor
+    anything of the other side, per `references/feedback.md`. Two texts when
+    both sides are at fault. The rest of the finding stays in the record.
 - **Earlier findings:** for each open finding in the record that touches the
   scope, whether it is fixed (with the commit), still open, or regressed.
 - **Not verified:** what you could not check or settle, why, and what would
@@ -424,8 +429,9 @@ to the record.
 In the stage loop each reviewer keeps its own folder,
 `<record>/<reviewer>/`, with its own review numbering, so that two reviewers
 working in parallel never write the same file or take the same number. Only
-reviewers and whoever runs the loop read the record: whoever runs the loop
-routes each finding to its owner.
+reviewers and whoever runs the loop read the record, besides the user: whoever
+runs the loop gives each owner their finding's feedback, word for word, and
+nothing else of it.
 
 ## 11. Findings
 
@@ -445,7 +451,7 @@ routes each finding to its owner.
   - **Where:** `path:line` and the symbol, with line numbers as of the base
     commit;
   - **Problem:** the failure scenario and its evidence;
-  - **Fix:** what should change.
+  - **Feedback:** what each owner was told, word for word.
 - **Status** is one of:
   - `Open`;
   - `Fixed (<commit>)`;
@@ -517,6 +523,8 @@ next reader will look:
   states in § 9.
 - The proofs file has a row for each test you proved, and none for one you did
   not.
+- No feedback names the solution, a failing input, an expected value, or
+  anything of the other side.
 - Every new finding has an ID, the full shape, and a row under *Status at a
   glance*.
 - The review file, the log row, coverage, questions and test gaps agree.
