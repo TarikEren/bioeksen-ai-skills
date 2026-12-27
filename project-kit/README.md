@@ -16,6 +16,7 @@ generated project runs to stay on them.
    | File | Does |
    |------|------|
    | `.claude/settings.json` | Registers this marketplace and enables `bioeksen-sds`, pinned to a release, so the skills load for anyone who trusts the project folder |
+   | `.claude/roles/` | Keeps the developer and the tester on their own side, per **The role controls** below |
    | `CLAUDE.md` | Tells an assistant where the id lives, which skills govern the project, and which checks to run. The project appends its own notes |
    | `.githooks/commit-msg` | Checks each commit message locally, and mints its `Change-Id:` |
 
@@ -48,6 +49,41 @@ instead.
 Nor this repository's own `CLAUDE.md`, `.gitattributes` or
 `scripts/check_invariants.py`. They describe editing the specifications, not
 building a service.
+
+## The role controls
+
+`sds-testing` and `sds-reviewing` have a developer who never sees the
+acceptance tests, a tester who never sees the code, and a review record neither
+reads. `template/.claude/roles/` is what holds a role to that:
+
+| File | Does |
+|------|------|
+| `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, every command but its own, and starting another agent |
+| `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them |
+| `roles.json` | The project's to fill in: each role's agent names, hidden paths and commands, the acceptance paths, and the test tiers |
+
+To set it up:
+
+1. Name the project's agents, paths and commands in `roles.json`. An agent it
+   does not name is not restricted.
+2. Give each tier its command, report and filter option, e.g.
+   `{"unit": {"command": ["pnpm", "exec", "jest", "--json",
+   "--outputFile=.test-results/unit.json"], "report":
+   ".test-results/unit.json", "filter": "--testNamePattern"}}`.
+3. Add the two scripts the roles run: `test:results` as
+   `python3 .claude/roles/test_results.py --view developer`, and
+   `test:results:tester` with `--view tester`.
+4. As each role, try to read a file of the other side, and see it refused.
+
+A project whose scaffold already ships a hook and a results script keeps those,
+and leaves this folder out.
+
+**What it does not bound.** The guard bounds the tools an agent calls, not the
+code it writes: a developer's own unit test could still open an acceptance test
+when it runs. The review looks for that, and a checkout without the other
+side's files prevents it. The hook blocks a call when it fails to start only
+from Claude Code 2.1.295 on; on an earlier version, a machine without Python
+runs unguarded.
 
 ## Pinning
 

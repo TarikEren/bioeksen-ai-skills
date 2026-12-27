@@ -277,6 +277,10 @@ each of its criteria has an acceptance test that passes.
 - **The tester sees the failure messages of their own tests** through the same
   interface. Which view a role gets is set by the project, where the role cannot
   change it: never by an option the role passes.
+- **The project kit's template ships both controls**: a hook that refuses a
+  role the other side's files, and a results-only interface for any runner that
+  writes Jest or Vitest JSON or JUnit XML. A project without them has an
+  instruction, not a control, and MUST say so when it reports.
 
 ### Red for the right reason, against the skeleton
 

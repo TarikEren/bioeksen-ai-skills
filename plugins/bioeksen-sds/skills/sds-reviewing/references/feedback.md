@@ -68,7 +68,8 @@ user at once, in full.
 - **The record is out of reach of the developer and the tester.** The project
   denies both roles read access to all of it, every reviewer's folder, as it
   does to each other's side. An instruction not to look is not a control, per
-  `sds-ci/SKILL.md`, **Instructions are not controls**.
+  `sds-ci/SKILL.md`, **Instructions are not controls**. The project kit's template ships a hook
+  that refuses it.
 - **What both can read says nothing of either side:** a commit message, a pull
   request or a code comment cites a finding by its id alone.
 - **Whoever has reviewed a unit never develops or tests it**, in that session or

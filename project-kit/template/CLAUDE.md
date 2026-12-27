@@ -31,6 +31,9 @@ missing or empty, ask for the id.
   the missing behaviour and passing after it. A `feat` or `fix`
   commit that adds to no test names its exemption in a `Test-Exempt:` trailer,
   and only an exemption that skill lists counts.
+- A developer or tester agent sees only its own side: `.claude/roles/` refuses
+  it the other's files, and prints test results without what they expected.
+  Never work around a refusal; report it. Only a person changes that folder.
 - Error codes come verbatim from the closed list in the `sds-logging` skill.
   When none fits, the code is `SYS-5000`. A new code is added to that list by a
   human, never invented in this repository.

@@ -1,0 +1,31 @@
+{
+  "roles": {
+    "developer": {
+      "agents": ["developer", "*-developer"],
+      "hidden": ["tests/**", "e2e/**", "docs/review_findings/**"],
+      "visible": ["tests/README.md"],
+      "commands": [
+        "pnpm run test:results",
+        "pnpm run typecheck",
+        "pnpm run lint",
+        "git status",
+        "git add",
+        "git commit"
+      ]
+    },
+    "tester": {
+      "agents": ["tester", "qa-engineer"],
+      "hidden": ["src/**", "app/**", "lib/**", "docs/review_findings/**"],
+      "visible": [],
+      "commands": [
+        "pnpm run test:results:tester",
+        "pnpm run typecheck:tests",
+        "git status",
+        "git add",
+        "git commit"
+      ]
+    }
+  },
+  "acceptance": ["tests/**", "e2e/**"],
+  "tiers": {}
+}

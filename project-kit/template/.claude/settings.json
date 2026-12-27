@@ -10,5 +10,19 @@
   },
   "enabledPlugins": {
     "bioeksen-sds@bioeksen-skills": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v python3 >/dev/null 2>&1; then python3 \"$CLAUDE_PROJECT_DIR/.claude/roles/role_guard.py\"; else python \"$CLAUDE_PROJECT_DIR/.claude/roles/role_guard.py\"; fi",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
   }
 }
