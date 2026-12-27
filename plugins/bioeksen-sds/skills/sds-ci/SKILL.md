@@ -307,7 +307,8 @@ before the code that makes them pass, per **Acceptance tests** in `sds-testing/S
   Merging a unit into `main` is the loop's last gate.
 - **CI runs the acceptance suite through the runners directly** and keeps
   their reports as artifacts. The results-only rule is for the role sessions,
-  not for CI.
+  not for CI. Those reports and logs show what the tests expect,
+  so no developer role is given access to them.
 
 ## The container image
 

@@ -238,16 +238,32 @@ each of its criteria has an acceptance test that passes.
   `WID-30.AC6: a return needs a reason`. It never carries the inputs, the
   expected values or the steps: the criterion holds the detail, and the
   developer reads it there. A developer who reads only the title, its
-  criteria and the failure message must know which rule failed.
-- **Failure messages carry the evidence without the code.** Assert with
-  matchers that print expected and received values, and add a message where
-  the matcher's alone would not say which rule failed.
+  criteria and the kind of failure must know which rule failed.
+- **A developer is never shown an acceptance test's failure message.** The
+  values it expected and received are part of the test, and a developer who
+  sees them can build to them instead of to the criterion. They see the kind of
+  failure, one of these and no other text:
+
+  | Kind | Means |
+  |---|---|
+  | `not implemented` | The call reached the skeleton |
+  | `wrong result` | The code answered, and not as the criterion says |
+  | `error` | The code failed with an error the test did not expect |
+  | `timeout` | What the test waited for never happened |
+
+- **Failure messages still carry the evidence**, for the tester and the
+  reviewer. Assert with matchers that print expected and received values, and
+  add a message where the matcher's alone would not say which rule failed.
 - **The developers run the tests only through a results-only interface.** For
-  each test it prints its title, its status and its failure message, then a
-  summary. It prints nothing else: no test source, no code frames, no stack
-  traces, and no file paths. It exits 0 when every test passed, 1 when a test
-  failed or a file failed to load, and 2 when a tier with tests could not run.
-  A tier that could not run is never a pass.
+  each acceptance test it prints its title, its status and, when it failed, the
+  kind of failure, then a summary. For a developer's own tests, which they
+  wrote, it prints the failure message too. It prints nothing else: no test
+  source, no code frames, no stack traces, and no file paths. It exits 0 when
+  every test passed, 1 when a test failed or a file failed to load, and 2 when
+  a tier with tests could not run. A tier that could not run is never a pass.
+- **The tester sees the failure messages of their own tests** through the same
+  interface. Which view a role gets is set by the project, where the role cannot
+  change it: never by an option the role passes.
 
 ### Red for the right reason, against the skeleton
 

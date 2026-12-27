@@ -229,8 +229,9 @@ The passes, in order:
    interface against the skeleton: each new test fails with the
    not-implemented error (`SYS-5000`, 500) or the element not found, and none
    fails on a type error, a missing module or its setup.
-5. **What the developers will see.** A developer who sees only a title and its
-   failure message can tell which rule failed.
+5. **What the developers will see.** A developer who sees only a title and the
+   kind of failure can tell which rule failed, and no title gives away an input
+   or an expected value.
 6. **`sds-testing`'s rules** (**Writing tests**): outcome assertions,
    determinism, typed fixtures, no type escape hatch, and a guard on every
    suite that resets a database.

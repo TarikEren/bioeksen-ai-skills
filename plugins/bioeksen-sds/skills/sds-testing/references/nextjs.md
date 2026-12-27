@@ -60,6 +60,10 @@ describes it).
   `e2e`), optionally only the tests whose title matches `--grep <regex>`.
   `--grep 'WID-10\.AC4'` runs one criterion's tests, as the developer's loop
   does.
+- For a developer role, it prints an acceptance test's kind of failure and not
+  its message, per **What the developers see** in `SKILL.md`. An acceptance
+  test is one under `tests/` or `e2e/`; the tests beside the code keep their
+  messages. `qa-engineer` sees the messages of both.
 - When a tier with tests could not run, it prints `NOT RUN` and says why, and
   exits 2.
 - It is built on the runners' machine-readable output (Jest's `--json`,
