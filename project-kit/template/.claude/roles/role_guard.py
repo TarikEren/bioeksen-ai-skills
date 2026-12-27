@@ -17,7 +17,8 @@ A restricted agent:
 - runs only the commands listed, and the sds skills' scripts it is given, with
   no shell syntax outside quotes. A command takes arguments only where its entry
   ends in *, and git only the options that show no file's content, unless the
-  role sees every file, and then none that writes one;
+  role sees every file, and then none that writes one. A script that would
+  change a file is held to the role's own paths too;
 - starts no other agent, which would not be restricted, and uses no tool this
   file does not know.
 
@@ -191,6 +192,17 @@ def is_sds_script(words: list[str], cwd: Path, role: dict) -> bool:
     return any(script.is_relative_to(folder) for folder in trusted)
 
 
+def check_close(words: list[str], cwd: Path, role: dict) -> None:
+    """Refuse closing a review in a record that is not the role's own. It is the one
+    command of the scripts a role may be given that changes a file, so it is read in
+    one form only: argparse would take others, shortened or given twice."""
+    given = " ".join(words)
+    form = re.fullmatch(r"close (?:--record[ =](\S+) \w+|\w+ --record[ =](\S+))", given)
+    if not form:
+        raise Refused("close a review with: close --record RECORD REVIEW, the path without spaces")
+    check_write(resolve(form.group(1) or form.group(2), cwd) / "README.md", role)
+
+
 def check_command(command: str, cwd: Path, role: dict) -> None:
     allowed = ", ".join(entry.removesuffix(" *") for entry in role["commands"])
     if has_shell_syntax(command):
@@ -205,6 +217,8 @@ def check_command(command: str, cwd: Path, role: dict) -> None:
         for word in words[2:]:
             if hidden_below(resolve(word.rpartition("=")[2], cwd), role):
                 raise Refused("the script would read files your role does not see: name your own")
+        if "close" in words[2:] and resolve(words[1], cwd).name == "review_record.py":
+            check_close(words[2:], cwd, role)
         files = words[2:]
     else:
         for entry in role["commands"]:

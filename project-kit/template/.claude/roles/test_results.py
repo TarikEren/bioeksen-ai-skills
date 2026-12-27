@@ -42,11 +42,14 @@ COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 FRAME = re.compile(
     r"\s+at (?:.+ \((?:.*:\d+|<anonymous>|native(?: code)?|index \d+)\)|[\w.$<>`\[\]]+\(.*\)"
     r"|(?:async )?\S*[/\\]\S*:\d+|node:\S+|<anonymous>|.+ in .+:line \d+)\s*\{?\s*"
-    # What Node's own runner wraps each failure in.
-    r"|\[?Error \[ERR_TEST_FAILURE\]: .*|\s+generatedMessage: .*|\s+failureType: .*"
-    r"|\s+code: 'ERR_(?:TEST_FAILURE|ASSERTION)',?"
     r"|\s*\u276f .+|\s*\.{3} \d+ more\s*|\S*@\S+:\d+:\d+"
     r"|\s*>?\s*\d+ ?\|.*|\s+\|[\s^~]*")
+# Node's own runner wraps the error a test threw in one of its own, and lists its details.
+NODE_CAUSE = re.compile(r"^  cause: ((?!').*?)(?:\n\}\s*)?\Z", re.M | re.S)
+NODE_INLINE = re.compile(r"\[?Error(?: \[ERR_TEST_FAILURE\])?: (.*?)\]? \{\s+code: 'ERR_TEST_FAILURE'.*", re.S)
+NODE_DETAILS = re.compile(r"^(\s+at .*) \{\n(.*?)(?:\n\}\s*)?\Z", re.M | re.S)
+NODE_DETAIL = re.compile(r"^  (?:generatedMessage: \w+|operator: '[^']*'|diff: '\w+'"
+                         r"|code: 'ERR_ASSERTION'),?\n?", re.M)
 PYTEST = re.compile(r"E(?! *\+  (?:where|and) )(?: {2,}|$)")
 PATH = re.compile(r"[\w@.~$\\/:\[\]-]*[/\\:][\w@.~$\\/:\[\]-]*")
 SOURCE = re.compile(r"\.(?:[cm]?[jt]sx?|py|java|kt|cs|go|rb|php)$")
@@ -82,9 +85,21 @@ def hide_path(match: re.Match) -> str:
     return word
 
 
+def unwrap(message: str) -> str:
+    """The error a test threw, out of what Node's own runner reports it in."""
+    if "'ERR_TEST_FAILURE'" not in message:
+        return message
+    cause = NODE_CAUSE.search(message)
+    if not cause:
+        inline = NODE_INLINE.search(message)
+        return inline.group(1) if inline else message
+    error = cause.group(1).replace("\n  ", "\n").replace(" [ERR_ASSERTION]: ", ": ", 1)
+    return NODE_DETAILS.sub(lambda found: f"{found[1]}\n{NODE_DETAIL.sub('', found[2])}", error)
+
+
 def clean(message: str) -> str:
     """A failure message without its stack, its code frames and its paths."""
-    lines = COLOUR.sub("", message).splitlines()
+    lines = unwrap(COLOUR.sub("", message)).splitlines()
     if any(PYTEST.match(line) for line in lines):  # the rest is the test's source
         lines = [line[1:].strip() for line in lines if PYTEST.match(line)]
     kept, in_traceback = [], False
