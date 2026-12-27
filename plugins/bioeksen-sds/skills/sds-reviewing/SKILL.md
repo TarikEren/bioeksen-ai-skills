@@ -133,6 +133,8 @@ Take one pass per concern, in this order.
    - Does any test assert what the design already guarantees, such as a
      typed value holding its type? It proves nothing; report it for removal.
    - Do the tests assert outcomes rather than call shapes?
+   - Does each new or changed test go red when its rule is broken? Prove it,
+     per **Proving the tests** below.
    - Does each expected-to-fail test have a precondition test beside it?
 6. **UI conventions.** The UI skill's colour, component, copy, component-kind
    and page-structure sections.
@@ -190,7 +192,7 @@ reviewer reviews the tester's new tests before any implementation
 (**Acceptance tests**). There is no code yet, only the skeleton, so the tests
 are the thing under review. Under implementation first the tests arrive with
 or after the code, and are reviewed in the Tests pass of **Review in priority
-order**: each seen failing per **A test that cannot fail proves nothing**.
+order**, and proven per **Proving the tests**.
 The passes, in order:
 
 1. **Traceability**, per **Criteria and coverage** in `sds-testing/SKILL.md`.
@@ -218,6 +220,25 @@ The passes, in order:
 6. **`sds-testing`'s rules** (**Writing tests**): outcome assertions,
    determinism, typed fixtures, no type escape hatch, and a guard on every
    suite that resets a database.
+
+### Proving the tests
+
+A passing test is a claim that its rule holds. Check it, once the code exists,
+per **A test that cannot fail proves nothing** in `sds-testing/SKILL.md`:
+
+1. **Run `sds-testing/scripts/scan_tests.py`** over the changed test files.
+   Each test it reports is a finding.
+2. **Break the rule in a throwaway copy**, for every acceptance test and for
+   every other new or changed test of a security, data-integrity or money
+   rule. For the rest, check the rule and the failure the developer reported,
+   and break a sample of them yourself.
+3. **Report each test that stays green** with its rule broken, naming the
+   change you made. When no other test went red either, the rule itself is
+   untested: say so.
+4. **List each test you could not prove** under *Not verified*, with why.
+
+The tester cannot do this without seeing the code, nor the developers without
+seeing the acceptance tests. The reviewer is the only one who can.
 
 ### The anti-overfitting pass
 
@@ -276,9 +297,11 @@ Run only commands that leave the working tree as you found it:
 
 Never do any of the following:
 - stage, commit, checkout, stash, reset or clean;
-- install packages;
-- edit or create any file but the review record, including throwaway tests.
-  If a finding needs a reproduction you cannot run, describe it in the
+- install packages, except in that copy and from the lockfile;
+- edit or create any file but the review record, including throwaway tests,
+  except in the throwaway copy **Proving the tests** uses. It is outside the
+  repository, is never committed or merged, and is deleted when the review
+  ends. If a finding needs a reproduction you cannot run, describe it in the
   review;
 - run database migrations, seeds, or test suites that create or reset
   databases, unless the task says so;
@@ -292,7 +315,10 @@ Use the scale the project or the record defines, if there is one. Otherwise:
 - **Critical:** a security hole, data loss or corruption, or a wrong or
   unauditable regulated record.
 - **Major:** wrong behaviour; an unvalidated boundary; a type-safety hole a
-  caller can reach; a layer violation; a changed rule without tests.
+  caller can reach; a layer violation; a changed rule without tests; a test
+  that proves nothing: it stays green with its rule broken, is skipped, or
+  asserts nothing. It is rated like a missing test because it is one, and it is
+  trusted besides. A test of what the design already guarantees is Minor.
 - **Minor:** conventions, maintainability, comments.
 
 If the project ranks its backlog (for example S0–S3), also propose the rank
@@ -308,7 +334,8 @@ it is recorded, so make every claim checkable.
 - **Not reviewed:** the paths in scope that belong to the other reviewer
   (§ 2), naming it.
 - **Checks:** each command you ran and its result, including the
-  results-only interface's summary. Never claim a check you did not run.
+  results-only interface's summary, and each rule you broke with the test that
+  went red. Never claim a check you did not run.
 - **Verdict:** *Approve*, *Approve with follow-ups*, or *Request changes*,
   naming what blocks. In the stage loop, whoever runs the loop ends an
   iteration only when no Critical or Major finding is open.
