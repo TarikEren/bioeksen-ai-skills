@@ -190,6 +190,7 @@ production at a moment the estate can name.
   picked by hand.
 - **Every release has its note**, at the path and in the format
   `sds-commit/references/release-notes.md` gives it.
+- **A major release has passed the full check** before its note is written, per `sds-reviewing/references/diff-reviews.md`.
 - **A person creates the release tag**, and the verifier checks and
   dispatches it, as above. A role or a model prepares the version and the note;
   it never tags, publishes or deploys.

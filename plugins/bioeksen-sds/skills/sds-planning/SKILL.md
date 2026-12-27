@@ -309,7 +309,8 @@ A stage is built in this loop. Each step's own skill is normative for it:
    - implementation first: the developers build to the criteria and the plan;
      then the tester writes the acceptance tests, blind to the code.
 5. **Review.** Per `sds-reviewing/SKILL.md`, whose reviewer proves each
-   acceptance test by breaking its rule.
+   acceptance test that is new, or that a change since its last proof reaches,
+   by breaking its rule.
 6. **Exit.** The stage's exit criterion passes; each acceptance criterion of
    its items has a test that passes, per the checker's `--results`; and the coverage floor, the typecheck,
    the linter and the production build pass.
