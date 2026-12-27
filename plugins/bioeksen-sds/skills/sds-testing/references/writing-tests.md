@@ -11,7 +11,7 @@ A test exists to catch a specific regression. Two principles govern everything h
 2. Every test exercises the real subject under test.
 ```
 
-Every test is seen failing for the missing behaviour, per `SKILL.md`, in the order the project records: under tests first, write a failing test, implement the minimum change, then refactor; under implementation first, implement, then write the test and see it fail by changing its expectation. For regression tests, demonstrate that the test detects the defect before accepting the fix.
+Every test is seen failing for the missing behaviour, per `SKILL.md`, in the order the project records: under tests first, write a failing test, implement the minimum change, then refactor; under implementation first, implement, then write the test and see it fail. In either order, prove it by breaking the rule it names in a throwaway copy, per **A test that cannot fail proves nothing** in `SKILL.md`. For regression tests, demonstrate that the test detects the defect before accepting the fix.
 
 A test earns its place by protecting observable behavior, not by increasing coverage, freezing implementation details, or satisfying process requirements.
 
@@ -341,7 +341,7 @@ Use `try/finally`, test lifecycle hooks, or equivalent framework mechanisms wher
 
 ## Principle 5: Follow a Verifiable TDD Workflow
 
-Under tests first, per **The order** in `SKILL.md`, every new behavior follows this cycle. Under implementation first, GREEN comes before RED, and RED is seen by changing the test's expectation. A regression fix reproduces the defect first in either order.
+Under tests first, per **The order** in `SKILL.md`, every new behavior follows this cycle. Under implementation first, GREEN comes before RED, and RED is seen by breaking the rule in a throwaway copy. A regression fix reproduces the defect first in either order.
 
 ```text
 RED:
@@ -399,7 +399,7 @@ Prioritize meaningful behavioral protection over arbitrary coverage percentages.
 
 ### The Mutation Check
 
-Before finishing, mentally mutate the production code. At least one relevant test should fail for each realistic mutation.
+Before finishing, break each rule the tests name in a throwaway copy, per **A test that cannot fail proves nothing** in `SKILL.md`, and run its tests. Then go through the other realistic mutations by reading, and run any you cannot be sure of. At least one relevant test should fail for each.
 
 Consider:
 
@@ -424,7 +424,7 @@ Use automated mutation testing when the repository has suitable tooling and the 
 * Do not treat a mutation score as a universal quality threshold.
 * Do not add mutation tooling solely to satisfy a process requirement.
 
-The mental mutation review remains required even when automated mutation testing is unavailable.
+Where the repository has mutation tooling, a mutant of the rule killed by the test is the proof `SKILL.md` asks for. Without it, breaking the rule by hand remains required.
 
 ## Agent Execution Workflow
 

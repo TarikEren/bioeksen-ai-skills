@@ -98,8 +98,8 @@ is the only evidence that it checks what it claims to.
 
 The rule governs what reaches a shared branch, not the order keystrokes
 happened in. CI checks that every `feat` or `fix` commit changes a test or
-names an exemption; review checks that the test would have failed without the
-change.
+names an exemption; review checks that the test fails when the rule it covers
+is broken.
 
 ## The order
 
@@ -115,9 +115,9 @@ ask the user, as that skill says, and record the answer: never pick one.
 | The `acceptance` exemption | Applies | Unused: each `feat` or `fix` commit carries its own tests |
 
 Both give the same evidence: a test seen failing for the missing behaviour, and
-passing with it. Tests first gets it as a side effect of the order;
-implementation first gets it by breaking the expectation on purpose. Neither
-allows a test nobody has seen fail.
+passing with it. Tests first gets most of it as a side effect of the order;
+implementation first gets it by breaking the rule on purpose. Neither allows a
+test nobody has seen fail.
 
 ## Exemptions
 
@@ -149,20 +149,22 @@ Under tests first:
    whole suite.
 3. **Refactor.** Tidy the code and the test with everything green, and keep it
    green.
-4. Repeat for the next behaviour.
+4. **Prove.** Break the rule in a throwaway copy and see the test go red, per
+   **A test that cannot fail proves nothing**.
+5. Repeat for the next behaviour.
 
 Under implementation first, write the code for one behaviour, then its test.
 Run the test green, then see it fail per **A test that cannot fail proves
-nothing**, and restore it. Refactor with everything green.
+nothing**. Refactor with everything green.
 
 ## Acceptance tests
 
 Every unit of development — a feature, a sprint, a task — MUST have acceptance
 tests written by someone who has not seen its code, for a developer who does
 not see them. Under tests first they are red before the code exists; under
-implementation first they are written once it is done, and each is seen
-failing by changing its expected value, per **A test that cannot fail proves
-nothing**:
+implementation first they are written once it is done. Either way the reviewer,
+who sees both the tests and the code, proves each one by breaking its rule, per
+**A test that cannot fail proves nothing**:
 
 - **The tester writes them from the specification**: the acceptance criteria
   of the unit's items, the contract the `sds-*` skills define, and the stage
@@ -510,18 +512,44 @@ flaky, slow or hard to set up. That would hide a test; this records a defect.
 
 ## A test that cannot fail proves nothing
 
-Under tests first, **The cycle** has every new test seen failing for the
-missing behaviour. Under implementation first, and wherever the code already
-exists, do it like this:
+A test proves its rule when it goes red because that rule is broken. Once the
+code exists, prove each new or changed test, in either order:
 
-1. Feed it the case the rule forbids, or change its expected value locally.
-2. Confirm it goes red **with the rule's own message**, not a setup error, a
-   missing mock or a type error.
-3. Restore it.
+1. **Make a throwaway copy** of the working tree, uncommitted changes
+   included, outside the repository. Never break the rule in the working tree
+   itself, where a forgotten edit would ship.
+2. **Break the one rule the test names, in the copy's product code.** Delete
+   the check, invert the condition, drop the filter, or return the other
+   branch's result. Change nothing else, and never the test.
+3. **Run the test there.** It must go red on the rule's own assertion, not a
+   setup error, a missing mock or a type error.
+4. **Delete the copy**, and report the rule broken and the failure seen.
 
-Never edit product code to do this. If the only way to see a test fail is to
-break the implementation, say so in the report instead. A test that stays
-green when its expectation is changed asserts nothing: fix it before going on.
+A test that stays green with its rule broken proves nothing. Correct it or
+delete it before going on, and never count it as covering the rule. Deleting it
+is not weakening the suite: it held nothing.
+
+**Changing the expected value is not proof.** It shows that an assertion runs,
+not that the rule is what it checks. Nor is red against a skeleton enough by
+itself: every test that reaches a skeleton is red. These all pass both checks,
+and stay green with the rule gone:
+
+| The test claims | Why it stays green |
+|---|---|
+| The creator of a widget cannot approve it | Its creator also lacks the reviewer role, so another check refuses, with the same code |
+| A person sees only their own widgets | It asserts the status, and never which rows came back |
+| The total is this customer's | Its fake returns the same total for any customer |
+
+**Who proves which tests.** A developer proves their own. The tester never sees
+the code, so the reviewer proves the acceptance tests, per
+`sds-reviewing/SKILL.md`, once the code is there.
+
+**A rule the database holds** is broken by dropping its constraint in a
+disposable database, per **Test databases**. A rule that could not be broken is
+reported as not proven, with the reason, and never as proven.
+
+**A known defect** needs no broken rule: the code already breaks it. Its
+precondition test is what shows it fails for that reason.
 
 ## Keeping the suite honest
 
@@ -637,8 +665,9 @@ works in production lets anyone mint an identity.
   has a reason, and no test asserts what the design already guarantees.
 - Every acceptance criterion in scope is cited by an acceptance test, and every
   citation names a criterion that exists: the checker's `--tests` run passes.
-- Every new test cites its source, asserts an outcome, and has been seen to
-  fail for the right reason.
+- Every new test cites its source and asserts an outcome. Each of your own
+  went red with its rule broken, and the report names the rule. Each acceptance
+  test is handed to the reviewer as not proven yet.
 - The diff has no type escape hatch, `.only`, `.skip` or whole-tree snapshot,
   and no existing test has been weakened.
 - Every known defect has an expected-to-fail test, a precondition test beside
@@ -654,7 +683,8 @@ works in production lets anyone mint an identity.
 |----------------|------------|
 | "This is too simple to need a test" | Simple code breaks too, and its test is the cheapest one to write |
 | "I will add the test later" | Later rarely comes. The test lands in the commit with its code, seen failing, whichever comes first |
-| "It passed the first time, so it works" | Then nobody has seen it fail. Change its expectation and watch it go red before trusting it |
+| "It passed the first time, so it works" | Then nobody has seen it fail. Break its rule in a throwaway copy and watch it go red before trusting it |
+| "I changed the expected value and it went red" | That shows the assertion runs. Only breaking the rule shows the test checks it |
 | "I tested it by hand" | Once, in one state; the next change will not repeat it |
 | "The test would only repeat the code" | Then its expectation came from the code; take it from the contract |
 | "There is no time" | The time is spent anyway, later, finding what the test would have caught |

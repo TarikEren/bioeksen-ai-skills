@@ -68,6 +68,19 @@ describes it).
   that needs more from it says so in its report.
 - `test:acceptance` runs the acceptance suite alone, for CI.
 
+## Proving a test
+
+- **The throwaway copy** is a copy of the working tree outside the repository,
+  with its own install from the lockfile. A developer runs `test:results` in
+  it; a reviewer may run the runners directly.
+- **Where the project has StrykerJS**, it does the breaking: it changes code in
+  a sandbox copy of its own, and reports each change no test noticed. Limit it
+  to the changed lines, e.g.
+  `stryker run --mutate "lib/services/widget.ts:40-62"`. A surviving change to
+  the rule means its test proves nothing. Its report shows test names and
+  code, so for acceptance tests only the reviewer runs it. Adding it is a new
+  dependency, which is the user's to decide.
+
 ## Parallel worktrees
 
 Each worktree names its schema after its role on the database URL
