@@ -41,6 +41,8 @@ TESTING_SKILL = TESTING / "SKILL.md"
 CONTRACT_TESTS = TESTING / "references" / "contract-tests.md"
 PROJECT_SKILL = SKILLS / "sds-project" / "SKILL.md"
 COMMIT_MSG = ROOT / "project-kit" / "tools" / "commit_msg.py"
+# The kit's checks every provider's CI file runs: a check no pipeline runs is a suggestion.
+CI_TOOLS = ("commit_msg.py", "check_tests.py", "check_project.py", "check_release_note.py")
 TEMPLATE = ROOT / "project-kit" / "template"
 TEMPLATE_SETTINGS = TEMPLATE / ".claude" / "settings.json"
 # The CI file a project copies for its git provider, per sds-ci and sds-project,
@@ -291,6 +293,9 @@ def main() -> int:
                 fail("invariant 10", f"{where} checks the kit out of "
                                      f"{values.get('KIT_REPOSITORY')!r}, the settings name "
                                      f"{source.get('repo')!r}")
+            for tool in CI_TOOLS:
+                if f"project-kit/tools/{tool}" not in read(ci_file):
+                    fail("invariant 10", f"{where} does not run {tool}")
         for name in CI_DEFINITIONS:
             if (TEMPLATE / name).exists():
                 fail("invariant 10", f"the template carries {name}: a project copies the CI "

@@ -60,6 +60,9 @@ Then:
   names an exemption that covers everything it changes. Deleting a test, or adding one that is skipped or asserts
   nothing, does not count. What counts as a test is listed in `.bioeksen/test-paths`
   when the project declares it, and is a built-in list otherwise.
+- `python .bioeksen-sds/project-kit/tools/check_project.py --range origin/main..HEAD`
+  scans this branch's changed tests for ones that prove nothing, and checks the
+  specification and the criteria the tests cite.
 - `python .bioeksen-sds/project-kit/tools/check_release_note.py <version>`
   checks a release note, after its commit and before the tag.
 - `python .bioeksen-sds/project-kit/conformance/check_service.py --base-url http://localhost:<port>`

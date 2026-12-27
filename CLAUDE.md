@@ -152,7 +152,9 @@ in CI on every push and pull request, and locally when you run it.
     `project-kit/ci/github/.github/workflows/bioeksen.yml` and
     `project-kit/ci/gitlab/.gitlab-ci.yml`, whose `KIT_REPOSITORY` is the
     repository the settings name. The template itself carries no CI file of
-    any provider, and the plugin is enabled. A release bumps every pin in the
+    any provider, and the plugin is enabled. Each provider's CI file runs every
+    check of the kit: `commit_msg.py`, `check_tests.py`, `check_project.py` and
+    `check_release_note.py`. A release bumps every pin in the
     same commit as the plugin version.
 11. The contract test catalogue can be trusted as a test plan. Every error code
     named anywhere under `sds-testing/` is in the registry; every code in the
