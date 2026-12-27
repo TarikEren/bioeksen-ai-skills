@@ -5,8 +5,8 @@ bioeksen-app-setup: a Next.js App Router project in TypeScript, styled with
 HeroUI v3. It is how that template carries out `SKILL.md`, which outranks it.
 Another Next.js app maps the names below to its own.
 
-- **`/AGENTS.md`** holds the project's conventions: where the review record
-  lives, its severity scale, how findings are cited, and what a review covers
+- **`/AGENTS.md`** holds the project's conventions: the review record's
+  severity scale, how findings are cited, and what a review covers
   by default. Read it first.
 - **The reviewers** are the `code-reviewer` and `db-reviewer`
   agents. The planner runs the loop and passes each finding's
@@ -35,6 +35,7 @@ Another Next.js app maps the names below to its own.
   `NotImplemented`.
 - **Commands:** `pnpm run typecheck`; `pnpm run lint` with the changed paths;
   the tests through `test:results`. Never run `next build` unless asked.
-- **The record:** each reviewer's folder is `docs/review_findings/<reviewer>/`,
-  for example `docs/review_findings/code-reviewer/`. The developer roles and
-  `qa-engineer` are denied read access to `docs/review_findings/`.
+- **The record:** each reviewer's folder carries its agent's name, in the place
+  **Documents** in `sds-project/SKILL.md` gives. The developer roles and
+  `qa-engineer` are denied read access to the whole record, both reviewers'
+  folders alike.

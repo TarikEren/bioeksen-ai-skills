@@ -18,11 +18,11 @@ be defended**, and **nothing that was found is lost**.
   and anyone recording a report from elsewhere follows it too; either way,
   every claim is checked before it is written down.
 
-The project's own conventions name what this skill leaves open: where the
-review record lives, its severity scale, how findings are cited, and what a
-review covers by default. The record's own README wins over Part B for that
-record. This skill, as every `sds-*` skill does, outranks the project's
-conventions where they disagree.
+Where the review record goes is in **Documents** in `sds-project/SKILL.md`.
+The project's own conventions name what this skill leaves open: the record's
+severity scale, how findings are cited, and what a review covers by default.
+The record's own README wins over Part B for that record. This skill, as every
+`sds-*` skill does, outranks the project's conventions where they disagree.
 
 The keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
@@ -33,8 +33,8 @@ The keywords MUST, SHOULD and MAY are used as in RFC 2119.
 - `references/record-templates.md` — skeletons for a project that has no
   review record yet.
 - `references/nextjs.md` — how an app scaffolded from the nextjs template
-  carries this skill out: its reviewers, the skill sections each pass checks,
-  its commands and its record's folders.
+  carries this skill out: its reviewers, the skill sections each pass checks
+  and its commands.
 
 Paths such as `sds-logging/references/log-record.md` name a file in another
 skill of this plugin, relative to the plugin's skills directory: the parent
@@ -412,10 +412,15 @@ it is recorded, so make every claim checkable.
 
 ## 10. The record's layout
 
-Use the project's layout: where its conventions name the record's place, file
-names, finding ids, statuses or severities, those win over §§ 10–13. If the
-project has none yet, start this one; the skeletons are in
+Use the project's layout: where its conventions name file names, finding ids,
+statuses or severities, those win over §§ 10–13. If the project has no record
+yet, start this one, created per **Documents** in `sds-project/SKILL.md`; the
+skeletons are in
 [`references/record-templates.md`](references/record-templates.md).
+
+`<record>` is the reviewer's own folder. Each reviewer has one, with its own
+review numbering, so that two reviewers working in parallel never write the
+same file or take the same number.
 
 | File | Holds |
 |---|---|
@@ -427,19 +432,17 @@ project has none yet, start this one; the skeletons are in
 If code cites findings through a single file name, keep that file as a pointer
 to the record.
 
-In the stage loop each reviewer keeps its own folder,
-`<record>/<reviewer>/`, with its own review numbering, so that two reviewers
-working in parallel never write the same file or take the same number. Only
-reviewers and whoever runs the loop read the record, besides the user: whoever
-runs the loop gives each owner their finding's feedback, word for word, and
-nothing else of it.
+Only reviewers and whoever runs the loop read the record, besides the user:
+whoever runs the loop gives each owner their finding's feedback, word for
+word, and nothing else of it.
 
 ## 11. Findings
 
 - **IDs are `R-nnn`**, unless the project gives another format, taking the
-  next free number. When two reviewers write to one record, each needs its
-  own prefix (the project names them, e.g. `CR-` and `DR-`), or both must read
-  the record for the next free number just before writing. An ID is never
+  next free number. When a project has two reviewers, each needs its
+  own prefix (the project names them, e.g. `CR-` and `DR-`), since code and
+  commits cite an ID without its folder; two who share one record MAY instead
+  both read it for the next free number just before writing. An ID is never
   reused or renumbered, even after a fix. A rejected claim gets no ID.
 - **A finding lives in the file of the review that found it.** A later review
   adds its notes inside the finding, as `- **Review N:** …`, so the finding

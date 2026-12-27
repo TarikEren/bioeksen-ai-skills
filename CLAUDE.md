@@ -84,6 +84,7 @@ one is normative and the other says so:
 | The roles and the company roles | `sds-auth/references/credentials.md`, its **Roles** and **Company roles** tables |
 | The test rule, the test order and its exemptions | `sds-testing/SKILL.md` — `sds-commit/SKILL.md` defines only the trailer that names an exemption |
 | A project's facts and services: the files under `.bioeksen/`, their values and fields, and when they are asked | `sds-project/SKILL.md` — the software id's format and allocation stay in `sds-logging/references/log-record.md` |
+| Where a project's documents go | `sds-project/SKILL.md`, its **Documents** table — every other skill names a document and refers there, and says only what it holds. `set_up_docs.py` beside it holds the same paths, and its unit tests compare the two |
 | The comment limits: 5 lines a block, 30 words a line | `sds-project/SKILL.md`, its **Comments** section |
 | Configuration: one module, validation before ready, declared values, secrets | `sds-config/SKILL.md` — the variable names are fixed where their values are defined: `LOG_LEVEL` and the transport's in `sds-logging/SKILL.md`, the authentication values' in `sds-auth/references/credentials.md`; and `sds-logging/references/log-record.md` keeps the software id out of configuration |
 | Contract test cases | `sds-testing/references/contract-tests.md` — each case restates one assertion; its code, status or field stays normative in the source the case names |
@@ -172,6 +173,10 @@ in CI on every push and pull request, and locally when you run it.
     the credential's roles hold. A reader protects an endpoint from that table,
     so a row missing or wrong is an endpoint protected differently from its
     schema.
+14. Only `sds-project` says where a project's documents go. No file of another
+    skill, code examples and scripts included, names `docs/` or a location in
+    `sds-project/SKILL.md`'s **Documents** table. A location stated twice sends
+    the same document to two places the day one copy changes.
 
 Every `SKILL.md` must also open with frontmatter whose `name` is its
 directory's and whose `description` is not empty — the description is what

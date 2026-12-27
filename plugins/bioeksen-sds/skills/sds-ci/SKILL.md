@@ -140,8 +140,8 @@ production at a moment the estate can name.
 - Before dispatching, the verifier checks that:
   - the tag points to a commit reachable from the repository's protected
     main branch;
-  - the release's note exists in that commit, at `/release-notes/{version}.md`,
-    or in a monorepo at `{unit}/release-notes/{version}.md`;
+  - the release's note exists in that commit, in the place
+    **Documents** in `sds-project/SKILL.md` gives;
   - the version is exactly the one the commits since the previous tag of the
     same kind imply, per **Versioning** in `sds-commit/SKILL.md`, including the
     shift below `1.0.0` and the first release at `0.1.0`. In a monorepo those

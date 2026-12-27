@@ -137,8 +137,8 @@ when an agent runs it.
 
 The module paths, names and criterion ids below are placeholders: use the
 contract's and the specification's. The
-envelope, the sign-in and the i18n helpers are the project's own
-(`/tests/README.md`).
+envelope, the sign-in and the i18n helpers are the project's own,
+described in its tests README.
 
 **An expected-to-fail test and its precondition** (Jest):
 

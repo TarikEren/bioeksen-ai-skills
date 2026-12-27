@@ -33,25 +33,25 @@ Paths such as `sds-testing/SKILL.md` name a file in another skill of this
 plugin, relative to the plugin's skills directory: the parent of
 `${CLAUDE_SKILL_DIR}`, which is this skill's own directory.
 
+Where the specification, the questions file and the stage plan go is in
+**Documents** in `sds-project/SKILL.md`, which also creates a missing one from
+its skeleton. This skill says what they hold.
+
 ## Read first
 
-1. **The project's `/docs/specs/README.md`**, then the area file of the
-   subject at hand. It gives the ids, the owners, the build order and the open
+1. **The specification's README**, then the area file of the subject at hand.
+   The README gives the ids, the owners, the build order and the open
    decisions.
-2. **The project's questions file**, `/docs/questions.md`, for the questions
-   still open.
-3. **The stage plan**, `/docs/plans/test_plan.md`, when a stage is under way.
+2. **The questions file**, for the questions still open.
+3. **The stage plan**, when a stage is under way.
 4. **The `sds-*` skills the subject falls under.** A specification builds on
    the shared contracts; it never restates them, and never contradicts them
    without saying so (**Decisions**).
 
 ## The specification set
 
-Every BioEksen service MUST have a specification in this format, in
-`/docs/specs/` of the service's directory. In a monorepo that is the release
-unit's directory, per **Release units** in
-`sds-commit/references/release-notes.md`, so each app's specification travels
-with the app.
+Every BioEksen service MUST have a specification in this format. In a
+monorepo each release unit has its own.
 
 The set is a README and one area file per subject:
 
@@ -236,9 +236,9 @@ word for one thing reads as a second thing.
 
 ## Questions
 
-The questions file, `/docs/questions.md`, holds the questions to the owners,
-numbered, in the language the owners read. A number is permanent while the
-file exists, because rows cite it. When an answer comes:
+The questions file holds the questions to the owners, numbered, in the
+language the owners read. A number is permanent while the file exists, because
+rows cite it. When an answer comes:
 
 1. Change the decision's row: the rule and its status, rewritten as they are
    now, per **Decisions**. An answer makes a *Pending* row *Decided*.
@@ -275,8 +275,7 @@ sentence the same way. In practice:
 ## The stage plan
 
 Before a stage's tests or code are written, whoever runs the loop writes the stage
-plan, `/docs/plans/test_plan.md`. It holds the current stage only, and the
-next stage replaces it. The tester and the developers work from it; neither
+plan. It holds the current stage only, and the next stage replaces it. The tester and the developers work from it; neither
 writes it, because each must not shape what the other is held to.
 
 | Part | Holds |
@@ -317,12 +316,13 @@ A stage is built in this loop. Each step's own skill is normative for it:
 
 ## Checking
 
-The checker ships with this skill and needs only Python's standard library:
+The checker ships with this skill and needs only Python's standard library.
+`<specs>` is the specification's directory:
 
 ```bash
-python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs docs/specs
-python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs docs/specs --tests tests e2e --through B2
-python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs docs/specs --tests tests e2e --through B2 --results unit.json e2e.xml
+python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs <specs>
+python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs <specs> --tests tests e2e --through B2
+python ${CLAUDE_SKILL_DIR}/scripts/check_specs.py --specs <specs> --tests tests e2e --through B2 --results unit.json e2e.xml
 ```
 
 The first form checks the set itself:

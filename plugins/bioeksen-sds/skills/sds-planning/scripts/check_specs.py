@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Check a specification set, and the tests' citations of it.
 
-    python check_specs.py --specs docs/specs
-    python check_specs.py --specs docs/specs --tests tests e2e [--through B2]
+    python check_specs.py --specs SPECS
+    python check_specs.py --specs SPECS --tests tests e2e [--through B2]
                           [--results unit.json e2e.xml]
+
+SPECS is the specification's directory, per **Documents** in
+sds-project/SKILL.md.
 
 The format is sds-planning's: a README.md that is the entry point, and area
 files that hold decision tables and build items with numbered acceptance
@@ -617,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check a specification set, and the "
                                                  "tests' citations of it.")
     parser.add_argument("--specs", required=True, type=Path,
-                        help="the specification directory, such as docs/specs")
+                        help="the specification's directory")
     parser.add_argument("--tests", nargs="+", type=Path,
                         help="files or directories whose criterion citations to check")
     parser.add_argument("--through",
