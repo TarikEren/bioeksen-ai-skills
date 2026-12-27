@@ -1,7 +1,8 @@
 # Review record templates
 
 Skeletons for a project that has no review record yet. Replace everything in
-angle brackets. Keep the headings: the README's rows link to them.
+angle brackets. Keep the headings: the README's rows link to them. `<record>`
+is the reviewer's own folder, per **Documents** in `sds-project/SKILL.md`.
 
 ## `<record>/README.md`
 

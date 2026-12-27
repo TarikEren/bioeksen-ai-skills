@@ -23,6 +23,9 @@ missing or empty, ask for the id.
 - Before the first change, read the project's facts and services under
   `.bioeksen/`, per the `sds-project` skill, and ask for any that is missing.
   Rely on no service the project has not recorded as used.
+- Before creating or looking for a document, such as the specification or a
+  review, read where it goes in the `sds-project` skill's **Documents** table.
+  A document this repository keeps elsewhere is named under **This project**.
 - Follow the project's test order, `.bioeksen/test-order`, per the
   `sds-testing` skill: no behaviour changes without a test seen failing for
   the missing behaviour and passing after it. A `feat` or `fix`

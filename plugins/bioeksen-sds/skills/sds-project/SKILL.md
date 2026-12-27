@@ -1,6 +1,6 @@
 ---
 name: sds-project
-description: BioEksen project facts, services and comment limits. Use at the start of work in a BioEksen project, before the first change, to read the choices recorded under .bioeksen/ — the git provider, the identity provider and the test order — and the services the project relies on, such as a log aggregator, an email service or a shared database, and to ask the user for any that are missing; when work first needs a service nobody has determined; when the user changes a fact or a service; and when writing or reviewing code comments, which are limited to 5 lines a block and 30 words a line.
+description: BioEksen project facts, services, document layout and comment limits. Use at the start of work in a BioEksen project, before the first change, to read the choices recorded under .bioeksen/ — the git provider, the identity provider and the test order — and the services the project relies on, such as a log aggregator, an email service or a shared database, and to ask the user for any that are missing; when work first needs a service nobody has determined; when the user changes a fact or a service; when creating, finding or moving a project's documents — its specification, questions, stage plan, review record or release notes — to learn where each goes; and when writing or reviewing code comments, which are limited to 5 lines a block and 30 words a line.
 ---
 
 # Project facts
@@ -16,6 +16,8 @@ The keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
 - `${CLAUDE_SKILL_DIR}/scripts/read_facts.py` — reads the facts and the
   services, and names the missing ones (**Initialization**).
+- `${CLAUDE_SKILL_DIR}/scripts/set_up_docs.py` — creates the documents a
+  service is missing (**Documents**).
 - `${CLAUDE_SKILL_DIR}/scripts/check_comments.py` — checks the comment limits
   (**Comments**).
 
@@ -116,6 +118,7 @@ is missing, including a `log-aggregator` nobody has determined.
 3. **Set up what the answer needs**, per the skill the table names: the CI
    file for the git provider, the authentication values for the identity
    provider, the transport's values when an aggregator is used.
+4. **Create the missing documents**, per **Documents**.
 
 A run nobody attends, such as an AI task in CI, cannot ask, and cannot write
 `.bioeksen/`, which `sds-ci/SKILL.md` protects. It reports each missing fact
@@ -132,6 +135,63 @@ changes one to suit itself. Rewrite the file, then do what the change needs:
 | `identity-provider` | Change the authentication values, per `sds-auth/SKILL.md`. Records keep the `user=` values they were written with |
 | A service | Set or remove its configuration, and start or stop using it, per the skill that reads it; `log-aggregator`'s is `sds-logging/SKILL.md` |
 | `test-order` | Nothing to set up. Work under way finishes in the order it began in; the next unit of work follows the new one |
+
+## Documents
+
+This table is the only place that says where a project's documents go. The
+skill that owns a document says what it holds and when it changes, and refers
+here for its place: a location written in two skills is two locations the day
+one of them changes.
+
+| Name | Document | Where | Created | What it holds |
+|------|----------|-------|---------|---------------|
+| `specification` | The specification: its README and area files | `/docs/specs/` | At initialization, its README | **The specification set** in `sds-planning/SKILL.md` |
+| `questions` | The questions file | `/docs/questions.md` | With the first question | **Questions** in `sds-planning/SKILL.md` |
+| `stage-plan` | The stage plan | `/docs/plans/test_plan.md` | With the first stage | **The stage plan** in `sds-planning/SKILL.md` |
+| `review-record` | The review record, one folder per reviewer | `/docs/review_findings/{reviewer}/` | At initialization, each README | Part B of `sds-reviewing/SKILL.md` |
+| `release-notes` | The release notes, one file per release | `/release-notes/{version}.md` | With each release | `sds-commit/references/release-notes.md` |
+| `tests-readme` | The tests README, where the project keeps one | `/tests/README.md` | With the first helper or tier it describes | `sds-testing/SKILL.md` |
+
+- **Each path starts at the service's directory**: the repository's root, or
+  in a monorepo the release unit's directory, per **Release units** in
+  `sds-commit/references/release-notes.md`. An app's documents then travel
+  with the app.
+- **`{reviewer}` is `code-reviewer` or `db-reviewer`**, the two reviewers of
+  **Who reviews what** in `sds-reviewing/SKILL.md`, whatever the stack.
+- **The review record is kept from the developers and the tester.** The
+  project MUST deny both read access to the whole of `/docs/review_findings/`,
+  before a review is written there, for the reason **Keeping the sides apart**
+  in `sds-reviewing/references/feedback.md` gives.
+- **A project that already keeps a document elsewhere MAY leave it there.**
+  Its own conventions MUST then name the place, which stands in for the one
+  above in every skill, and a review record's read denial covers that place
+  instead. It never keeps the same document in both. Release notes are the
+  exception: the release checks read them from their place above.
+
+Create what a service is missing, at initialization or when a document is
+first needed:
+
+```bash
+python ${CLAUDE_SKILL_DIR}/scripts/set_up_docs.py
+python ${CLAUDE_SKILL_DIR}/scripts/set_up_docs.py questions
+python ${CLAUDE_SKILL_DIR}/scripts/set_up_docs.py --except review-record
+```
+
+1. **Read the project's own conventions first**, for a document it keeps
+   elsewhere, and look for one they do not mention. Leave each out with
+   `--except`.
+2. **Run the script** in the service's directory, or give it as `--path`. The
+   first form creates what the table marks *At initialization*; naming
+   `questions` or `stage-plan` creates that one. Each file is the skeleton its
+   own skill gives, and a file that exists is never changed.
+3. **Set the review record's read denial**, and check it: a developer or
+   tester role that tries to read the folder is refused. The script cannot do
+   this, and says so.
+
+A created file is a skeleton, not yet a document: whoever owns it replaces
+every placeholder before anything relies on it. The script exits 0 when every
+document asked for exists, and 2 when it could not run and created nothing:
+an unknown name, no software id, or a monorepo's root, which is no service.
 
 ## Comments
 
@@ -167,4 +227,6 @@ SQL, CSS and markup, and skips strings.
   depended on it.
 - A fact or a service changed only on the user's word, with what the change
   needs done.
+- Every document you wrote is where **Documents** puts it, or where the
+  project's own conventions do, and in one place only.
 - The comment checker passes on every file you changed.

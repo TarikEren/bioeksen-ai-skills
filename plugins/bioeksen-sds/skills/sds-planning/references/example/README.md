@@ -62,8 +62,8 @@ Write the tests from the acceptance criteria, in the project's test order
 - `IT`: the infrastructure and operations team.
 
 **The Ask column.**
-- `questions.md n` names the question that the owner answers. The file is
-  `/docs/questions.md`.
+- `questions.md n` names the question that the owner answers, by its number in
+  the questions file.
 - On a *Decided* row, the question asks the owner to confirm the decision. The
   decision stays in force.
 - `—` shows that nobody asks a question.

@@ -212,7 +212,7 @@ system refuses the action with its reason, and no row changes.}
 
 ## The stage plan
 
-`/docs/plans/test_plan.md`, the current stage only:
+The current stage only:
 
 ```markdown
 # Stage {B n}: {name}
@@ -271,7 +271,7 @@ a stub, and the migration.}
 
 ## The questions file
 
-`/docs/questions.md`:
+One section for each question:
 
 ```markdown
 # Questions

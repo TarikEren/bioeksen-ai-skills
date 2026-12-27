@@ -43,7 +43,8 @@ order**. Then:
    acceptance criteria are the cases, and the plan names the contract, the
    tiers and the fixtures.
 2. **`references/contract-tests.md`**: the cases every service must contain.
-3. **The project's tests README**, if it has one.
+3. **The project's tests README**, if it has one, per **Documents** in
+   `sds-project/SKILL.md`.
 4. **The project's test scripts and runner configs**: which tiers exist, which
    files each one matches, its environment and its setup files.
 5. **The existing helpers, fixtures and fakes.** Reuse them.

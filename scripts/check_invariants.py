@@ -39,6 +39,7 @@ PLUGIN_MANIFEST = ROOT / "plugins" / "bioeksen-sds" / ".claude-plugin" / "plugin
 TESTING = SKILLS / "sds-testing"
 TESTING_SKILL = TESTING / "SKILL.md"
 CONTRACT_TESTS = TESTING / "references" / "contract-tests.md"
+PROJECT_SKILL = SKILLS / "sds-project" / "SKILL.md"
 COMMIT_MSG = ROOT / "project-kit" / "tools" / "commit_msg.py"
 TEMPLATE = ROOT / "project-kit" / "template"
 TEMPLATE_SETTINGS = TEMPLATE / ".claude" / "settings.json"
@@ -87,6 +88,8 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 PLAIN_PATH = re.compile(r"(?<![\w./-])((?:[\w-]+/)*[\w-]+\.(?:md|yaml))\b")
 # "... whose roles hold operator." — the role a security scheme requires.
 SCHEME_ROLE = re.compile(r"roles hold ([\w-]+(?:\.[\w-]+)*)")
+# The files of a skill that can tell a reader where a document goes.
+SKILL_TEXT = {".md", ".yaml", ".py", ".html"}
 HTTP_METHODS = {"get", "put", "post", "delete", "patch", "head", "options", "trace"}
 # `---\nname: ...\n---` — the frontmatter block that decides when a skill loads.
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
@@ -464,6 +467,26 @@ def main() -> int:
                                  f"{endpoint}; its schema lets "
                                  f"{sorted(defined[endpoint]) or 'anyone'}")
 
+    # 14. sds-project's Documents table is the one place that says where a
+    # project's documents go: a second copy sends one elsewhere the day the
+    # table changes. The places come from the table, and docs/ itself; a docs/
+    # further down a path, such as next/dist/docs/, is not the project's.
+    places = [path for row in table_rows(section(read(PROJECT_SKILL), "Documents"))
+              for path in ticked(row.get("Where", ""))[:1]]
+    if not places:
+        fail("invariant 14", "no Documents table found in sds-project/SKILL.md")
+    fixed = {"docs/"} | {path.split("{")[0].lstrip("/") for path in places}
+    location = re.compile(rf"(?<![\w/])/?(?:{'|'.join(map(re.escape, sorted(fixed)))})")
+    for doc in sorted(SKILLS.rglob("*")):
+        if (doc.suffix not in SKILL_TEXT
+                or doc.relative_to(SKILLS).parts[0] == PROJECT_SKILL.parent.name):
+            continue
+        for number, line in enumerate(read(doc).splitlines(), 1):
+            if location.search(line):
+                fail("invariant 14", f"{doc.relative_to(ROOT)}:{number} says where a document "
+                                     "goes; name the document, and refer to **Documents** in "
+                                     "sds-project/SKILL.md")
+
     # Every skill needs the frontmatter that decides when it loads, and its
     # name must be its directory's.
     for skill in sorted(SKILLS.glob("*/SKILL.md")):
@@ -505,6 +528,7 @@ def main() -> int:
     print(f"OK - README.md's Skills table lists exactly the {len(skill_dirs)} skills")
     print(f"OK - sds-auth lists the {len(defined)} endpoints the schemas define, each with "
           "the principal its schema requires")
+    print(f"OK - only sds-project says where the {len(places)} kinds of document go")
     print("OK - every skill's frontmatter names its directory and has a description")
     return 0
 

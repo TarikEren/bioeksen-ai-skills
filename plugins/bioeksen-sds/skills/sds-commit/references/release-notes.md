@@ -1,22 +1,23 @@
 # Release Notes
 
-This document is the normative definition of a BioEksen release note: where it
-lives, the version it is named for, and the entry format every change is
-written in. The commit format the entries are derived from is in `SKILL.md`.
+This document is the normative definition of a BioEksen release note: the
+version it is named for, and the entry format every change is written in. Where
+it goes is in **Documents** in `sds-project/SKILL.md`. The commit format the
+entries are derived from is in `SKILL.md`.
 
-- Each release MUST come with its own release note in `/release-notes/{version}.md`.
+- Each release MUST come with its own release note, `{version}.md`.
 
 The audience is developers and language models reading the history of a
 service or library, and the note is part of the project's change record. Both
 readings require the same thing: a complete list, in a fixed shape, with no
 editorial selection applied.
 
-## Location and naming
+## Naming
 
 | Rule | Value |
 |------|-------|
-| Path | `/release-notes/{version}.md`, relative to the repository root. In a monorepo, `{unit}/release-notes/{version}.md`, in the release unit's own directory |
-| `{version}` | The released version, no `v` prefix, e.g. `/release-notes/2.4.0.md` |
+| File | `{version}.md`, among the release notes. In a monorepo, each release unit keeps its own |
+| `{version}` | The released version, no `v` prefix, e.g. `2.4.0.md` |
 | Tag | `v{version}`, e.g. `v2.4.0`; in a monorepo `{software-id}/v{version}`, naming the unit, e.g. `bio-inventory/v2.4.0`. On the commit that adds the note |
 | Existence | The note MUST be committed before the release is tagged |
 
@@ -166,9 +167,9 @@ the interface, which is what a minor increment means.
 A release that is not yet ready for general use MAY carry a pre-release suffix:
 
 ```
-1.0.0-beta.1        /release-notes/1.0.0-beta.1.md
-1.0.0-beta.2        /release-notes/1.0.0-beta.2.md
-1.0.0               /release-notes/1.0.0.md
+1.0.0-beta.1        1.0.0-beta.1.md
+1.0.0-beta.2        1.0.0-beta.2.md
+1.0.0               1.0.0.md
 ```
 
 The label is a suffix on the version it leads to, not a prefix. A prefix like
