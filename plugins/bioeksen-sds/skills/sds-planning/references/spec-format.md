@@ -262,6 +262,8 @@ a stub, and the migration.}
 - **The contract is the only door.** The tester writes against it and the
   developers build to it, so a name missing from it is a name neither side may
   use. That is what lets the two work blind to each other.
+- **It decides no behaviour**: each error code, order of refusals and returned
+  value in it traces to a criterion, a decision or an `sds-*` skill.
 - **Each task's Closes column is its *Done when***: the task is done when
   those criteria's tests pass. A reviewer checks that every criterion of the
   stage's items is in exactly one task.

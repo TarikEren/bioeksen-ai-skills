@@ -221,6 +221,9 @@ The passes, in order:
      brief. A contract case with no criterion names its source instead.
    - A test that asserts what its criteria do not state is a finding: it
      would make the developers build behaviour nobody asked for.
+   - A rule in the plan's contract that no criterion, decision or `sds-*` skill
+     states is a finding on the specification, per **The stage plan** in
+     `sds-planning/SKILL.md`: it would be built, and no test may hold it.
 2. **Correctness against the source.** Expected values come from the
    requirement or the contract, not from a guess; boundaries are tested on
    both sides; every case the source states is there.

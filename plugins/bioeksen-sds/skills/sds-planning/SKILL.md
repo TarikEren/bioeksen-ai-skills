@@ -290,6 +290,15 @@ The acceptance criteria are the cases, so the plan cites them and never
 restates them: a restated criterion drifts from its source, and then the
 tests follow whichever copy their author read.
 
+**The contract names the surface, and decides no behaviour.** Everything it says
+the service does traces to a criterion, a decision or an `sds-*` skill. A rule
+that comes up while writing it, such as which of two refusals comes first or
+what a call returns, goes into the specification first: a decision, *Default*
+where the team may choose it, and a criterion when it can be seen from outside.
+The plan then cites it. A rule that only the plan holds is built and never
+tested, because a test asserts only what a criterion states, and it is lost when
+the next stage's plan replaces this one.
+
 ## The stage loop
 
 A stage is built in this loop. Each step's own skill is normative for it:

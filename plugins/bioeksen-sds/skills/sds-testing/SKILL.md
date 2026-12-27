@@ -232,7 +232,10 @@ tests and the criteria are held to each other both ways:
   acceptance test.** A criterion with no test is a rule nobody holds the code
   to; a test with no criterion asserts what nobody asked for.
 - **A test asserts only what its criteria state.** Where they are silent, the
-  answer is asked, never chosen (**The cases**).
+  answer is asked, never chosen (**The cases**). When the plan's contract holds
+  a rule no criterion states, the tester reports it to whoever runs the loop,
+  and tests it once the specification has it, per **The stage plan** in
+  `sds-planning/SKILL.md`.
 - **Each acceptance test carries a brief**: a comment stating, in at most 20
   words, the behaviour of the criteria it cites, and nothing else. It is for
   the tester and the reviewers, who read the test; the developer does not.
