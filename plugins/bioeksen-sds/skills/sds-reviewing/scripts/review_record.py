@@ -57,6 +57,13 @@ from scan_tests import READABLE, read_tests  # noqa: E402
 FINGERPRINT = re.compile(r"`([^`@]+)@([0-9a-f]{10})`")
 FINDING = re.compile(r"^### ([A-Z][A-Z0-9]*-[\w-]*\d[\w-]*) ", re.M)
 ID = re.compile(r"[A-Z][A-Z0-9]*-[\w-]*\d[\w-]*")
+# `DEC-004`, or `DEC-004 to DEC-009`, which cites every decision between the two,
+# whatever marks or link stand round each. After a word the second DEC- may be left out;
+# after a dash it may not, because `DEC-004 - 120 at most` is no range.
+DECISIONS = re.compile(
+    r"DEC-(\d{3})(?!\d)(?:[`*_]*(?:\]\([^)\n]*\))?[`*_]*\s*"
+    r"(?:\b(?:up\s+to|to|through|until)\b(?:\s+and\s+including\b)?\s*[`*_\[]*(?:DEC-)?"
+    r"|(?:[\u2013\u2014-]|\.{2,3}|\u2026)\s*[`*_\[]*DEC-)(\d{3})(?!\d))?")
 
 
 class Proof(NamedTuple):
@@ -87,7 +94,10 @@ def criterion_text(spec: Specification, criterion: str) -> str | None:
         parts.append(body[:criteria[0].start()] if criteria else body)
         parts += [body[match.start():end] for match, end in zip(criteria, ends)
                   if name == item and match.group(1) == number]
-    cited = {reference for reference in re.findall(r"DEC-\d{3}", "\n".join(parts))}
+    cited = set()
+    for ends in DECISIONS.findall("\n".join(parts)):
+        first, *_, last = sorted(int(end) for end in (ends[0], ends[1] or ends[0]))
+        cited |= {f"DEC-{number:03}" for number in range(first, last + 1)}
     for text in spec.texts.values():
         for _, header, rows in tables(text, (0, len(text))):
             if header[:2] == ["ID", "Decision"]:
