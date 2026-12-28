@@ -138,6 +138,32 @@ class RecordTest(unittest.TestCase):
         self.assertIn("FND-01.AC1", out)
         self.assertNotIn("FND-01.AC2", out)
 
+    def test_a_changed_decision_ends_the_proofs_of_a_rule_that_names_it_in_a_range(self):
+        names = [f"DEC-{number}" for number in range(901, 906)]
+        path = next(p for p in (self.root / "specs").glob("*.md")
+                    if "### FND-01" in p.read_text("utf-8"))
+        text = path.read_text(encoding="utf-8")
+        at = text.index("- **AC1.**", text.index("### FND-01")) + len("- **AC1.**")
+        rows = "".join(f"| {name} | the rule of {name} | *Default* |\n" for name in names)
+        table = "\n| ID | Decision | Status |\n|---|---|---|\n" + rows
+        for cited in ("DEC-902 to DEC-904", "DEC-902 to 904", "DEC-902\u2013DEC-904",
+                      "DEC-902 through\nDEC-904", "`DEC-902` to `DEC-904`",
+                      "**DEC-902** until **DEC-904**", "DEC-902..DEC-904", "DEC-904 to DEC-902",
+                      "[DEC-902](a.md) to [DEC-904](a.md)", "DEC-902 up to and including DEC-904"):
+            path.write_text(f"{text[:at]} Per {cited}.{text[at:]}{table}", encoding="utf-8")
+            self.prove("FND-01.AC1")
+            for name in names:
+                with self.subTest(cited, name=name):
+                    self.write("specs/" + path.name, f"{text[:at]} Per {cited}.{text[at:]}"
+                               + table.replace(f"rule of {name}", "opposite"))
+                    inside = name in names[1:4]
+                    self.assertEqual(self.check()[0], 1 if inside else 0)
+
+    def test_a_number_after_a_dash_is_no_range(self):
+        cited = [match.groups() for match in self.module.DECISIONS.finditer(
+            "DEC-004 - 120 at most, DEC-005, DEC-009 and DEC-011")]
+        self.assertEqual(cited, [("004", None), ("005", None), ("009", None), ("011", None)])
+
     def test_a_row_without_fingerprints_does_not_stand(self):
         self.write("record/proofs.md", "| Test | Rule at | Broken by | Proven at |\n|---|---|---|---|"
                                        "\n| FND-01.AC1: a rule | `x` | y | `abc`, review 1 |\n")

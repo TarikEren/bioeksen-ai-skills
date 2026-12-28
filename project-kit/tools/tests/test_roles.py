@@ -30,6 +30,13 @@ class ProjectTest(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
+    def configure(self, **values) -> dict:
+        """Change roles.json as a project does."""
+        path = self.root / ".claude/roles/roles.json"
+        config = {**json.loads(path.read_text(encoding="utf-8")), **values}
+        path.write_text(json.dumps(config), encoding="utf-8")
+        return config
+
 
 class GuardTest(ProjectTest):
     def guard(self, agent: str | None, tool: str, **tool_input) -> tuple[int, str]:
@@ -174,6 +181,49 @@ class GuardTest(ProjectTest):
         other = self.write(f"{base.relative_to(self.root)}/sds-x/scripts/other.py", "x")
         for path in (elsewhere, other):
             self.assertRefused("developer", "Bash", command=f"python3 {path}")
+
+    def test_a_role_runs_the_checks_its_skills_ask_of_it(self):
+        def kit(name: str) -> str:
+            return f"python3 {self.write('.bioeksen-sds/' + name, 'x')}"
+
+        service = "plugins/bioeksen-sds/skills/sds-testing/scripts/check_service.py"
+        for agent in ("developer", "code-reviewer"):
+            self.assertAllowed(agent, "Bash",
+                               command=f"{kit(service)} --base-url http://localhost:8080")
+        for agent in ("developer", "code-reviewer"):
+            self.assertAllowed(agent, "Bash", command=f"{kit('project-kit/conformance/check_service.py')}"
+                               " --base-url http://localhost:8080")
+        for name in ("project-kit/tools/commit_msg.py", "project-kit/conformance/other.py"):
+            self.assertRefused("code-reviewer", "Bash", command=f"{kit(name)} --hook src/a.ts")
+        own = self.write("src/project-kit/conformance/check_service.py", "x")
+        self.assertRefused("code-reviewer", "Bash", command=f"python3 {own}")
+
+    def test_a_role_deletes_only_a_file_of_its_own_side(self):
+        self.write("src/app/[id]/page.ts", "x")
+        for agent, own in (("developer", "src/a.ts"), ("developer", "'src/app/[id]/page.ts'"),
+                           ("tester", "tests/a.test.ts")):
+            for given in (own, f"-f {own}", f"-q -- {own}"):
+                self.assertAllowed(agent, "Bash", command=f"git rm {given}")
+        for given in ("tests/a.test.ts", "package.json", "docs/specs/README.md", "src", "-r src",
+                      "src/a.ts tests/a.test.ts", "'src/*'", "':(glob)**'", "'tests/*'", "",
+                      "--cached src/a.ts", "--pathspec-from-file=src/a.ts", ".claude/roles/roles.json",
+                      "src/../tests/a.test.ts"):
+            self.assertRefused("developer", "Bash", command=f"git rm {given}")
+        for link, leads_to, agent in (("tests/link.ts", "src/a.ts", "developer"),
+                                      ("src/link.ts", "tests/a.test.ts", "developer")):
+            (self.root / link).symlink_to(self.root / leads_to)
+            self.assertRefused(agent, "Bash", command=f"git rm {link}")
+        for command in ("git rm src/a.ts", "rm src/a.ts"):
+            self.assertRefused("code-reviewer", "Bash", command=command)
+
+    def test_a_role_reads_back_the_message_of_the_last_commit_alone(self):
+        for agent in ("developer", "tester"):
+            for given in ("", " --oneline", " --format=%B"):
+                self.assertAllowed(agent, "Bash", command=f"git log -1{given}")
+            for command in ("git log", "git log --oneline", "git log -2", "git log -1 -p",
+                            "git log -1 --stat", "git log -1 HEAD~3", "git log -1 -- tests",
+                            "git log -1 -n 5", "git log -1 --all", "git log -1 -5"):
+                self.assertRefused(agent, "Bash", command=command)
 
     def test_an_installed_plugins_scripts_run_too(self):
         home = self.root.parent / "home"
@@ -349,6 +399,58 @@ class ProveTest(ProjectTest):
         self.assertEqual(status, 1, out)
         self.assertIn("Expected: 41", out)
         self.assertNotIn("Expected: 41", self.prove("run", str(copy))[1])
+        (copy / "src/a.ts").write_text("x", encoding="utf-8")
+        for given, shown in (((), True), (("--failures",), False)):
+            status, out = self.prove("run", str(copy), *given, role="reviewer")
+            self.assertEqual(status, 0, out)
+            self.assertEqual("PASS unit" in out, shown)
+
+    def new(self, *args: str, role: str = "developer") -> Path:
+        status, out = self.prove("new", *args, role=role)
+        self.assertEqual(status, 0, out)
+        copy = Path(out.strip().splitlines()[-1])
+        self.addCleanup(shutil.rmtree, copy, True)
+        return copy
+
+    def test_the_kits_checkout_is_linked_into_a_copy(self):
+        self.write(".gitignore", ".bioeksen-sds/\nnode_modules\n.env\n")
+        self.write(".bioeksen-sds/project-kit/x.py", "x")
+        copy = self.new()
+        self.assertTrue((copy / ".bioeksen-sds").is_symlink())
+        self.assertTrue((copy / ".bioeksen-sds/project-kit/x.py").is_file())
+        self.assertEqual(self.prove("remove", str(copy))[0], 0)
+        self.assertTrue((self.root / ".bioeksen-sds/project-kit/x.py").is_file())
+
+    def test_the_program_is_started_in_the_copy(self):
+        self.write("src/app.py", "import pathlib, sys\nprint(pathlib.Path('src/a.ts').read_text(),"
+                                 " sys.argv[1:])\nsys.exit(3)\n")
+        self.configure(programs={"app": [sys.executable, "src/app.py"]})
+        copy = self.new()
+        (copy / "src/a.ts").write_text("broken", encoding="utf-8")
+        status, out = self.prove("start", str(copy), "app", "--port", "80", "--grep", "--role", "x")
+        self.assertEqual(status, 3, out)
+        self.assertIn("broken ['--port', '80', '--grep', '--role', 'x']", out)
+        for given in ((str(copy), "other"), (str(copy),), (str(self.root), "app")):
+            status, out = self.prove("start", *given)
+            self.assertEqual(status, 2, out)
+            self.assertIn("NOT RUN", out)
+
+    def test_the_program_is_given_no_file_of_the_project(self):
+        self.write("cat.py", "import sys\nprint(open(sys.argv[1].removeprefix('-i')).read())\n")
+        self.configure(programs={"app": [sys.executable, "cat.py"]})
+        self.write("tests/a.test.ts", "Expected: 41")
+        copy = self.new()
+        hidden = self.root / "tests/a.test.ts"
+        other = self.new(role="reviewer") / "tests/a.test.ts"
+        for given in (str(hidden), f"-i{hidden}", f"-vi{hidden}", f"--file={hidden}",
+                      os.path.relpath(hidden, copy), f"-vi{os.path.relpath(hidden, copy)}",
+                      str(other), f"-i{other}", f"../{other.parents[1].name}/tests/a.test.ts"):
+            status, out = self.prove("start", str(copy), "app", given)
+            self.assertEqual(status, 2, out)
+            self.assertNotIn("41", out)
+        (copy / "own.txt").write_text("own", encoding="utf-8")
+        for given in ("own.txt", str(copy / "own.txt")):
+            self.assertIn("own", self.prove("start", str(copy), "app", given)[1])
 
     def test_a_role_cannot_take_another(self):
         for extra in (("--role", "reviewer"), ("--role=reviewer",)):
@@ -576,6 +678,128 @@ class ResultsTest(ProjectTest):
         self.assertNotIn("NOT FILTERED", self.results("--view", "developer")[1])
         self.tier(JUNIT.format('<testsuite name="group"><testcase name="a"/></testsuite>'))
         self.assertNotIn("NOT FILTERED", self.results("--view", "developer", "--grep", "group a")[1])
+
+    def test_a_filter_is_judged_as_the_runner_reads_it(self):
+        def ran(grep: str, *names: str) -> str:
+            self.tier(JUNIT.format("".join(f'<testcase name="{name}"/>' for name in names)))
+            config = self.configure()
+            config["tiers"]["unit"].update(filter="-k")
+            self.configure(tiers=config["tiers"])
+            return self.results("--view", "developer", "--grep", grep)[1]
+
+        for grep in ("WID-1.AC1 or WID-1.AC2", "(WID-1.AC1 or b) and not zz", "WID-1 and not zz"):
+            self.assertNotIn("NOT FILTERED", ran(grep, "WID-1.AC1 a", "WID-1.AC2 b"))
+        self.assertIn("NOT FILTERED", ran("WID-1.AC1 or WID-1.AC2", "WID-1.AC1 a", "test_x"))
+        self.assertNotIn("NOT FILTERED", ran("a or (", "test_x"))
+
+    def test_a_criterion_is_not_the_one_whose_number_it_starts(self):
+        for flag in ("-t", "-k"):
+            with self.subTest(flag=flag):
+                self.tier(JUNIT.format('<testcase name="WID-1.AC1: a"/><testcase name="WID-1.AC10: a">'
+                                       '<failure message="x"/></testcase>'), 1)
+                config = self.configure()
+                config["tiers"]["unit"]["filter"] = flag
+                self.configure(tiers=config["tiers"])
+                status, out = self.results("--view", "developer", "--grep", "WID-1.AC1")
+                self.assertEqual(status, 0, out)
+                self.assertNotIn("WID-1.AC10", out)
+                self.assertIn("1 passed, 0 failed", out)
+                self.assertNotIn("NOT FILTERED", out)
+                out = self.results("--view", "developer", "--grep", "WID-1.AC1[0-9]?")[1]
+                self.assertIn("WID-1.AC10", out)
+
+    def test_a_filter_only_a_longer_number_matches_finds_no_test(self):
+        self.tier(self.jest("tests/a.test.ts", ("WID-1.AC10: a", "passed", "")))
+        status, out = self.results("--view", "developer", "--grep", "WID-1.AC1")
+        self.assertEqual(status, 2, out)
+        # Jest reports each test the filter passed over as skipped, and fails for the longer id.
+        for grep in ("WID-1.AC1", "WID-9.AC1", "*"):
+            self.tier(self.jest("tests/a.test.ts", ("WID-1.AC10: a", "failed" if grep[-1] == "1" and
+                                "WID-1" in grep else "pending", "x"), ("WID-2.AC1: b", "pending", "")), 1)
+            status, out = self.results("--view", "developer", "--grep", grep)
+            self.assertEqual(status, 2, out)
+            self.assertIn("NO TEST unit", out)
+
+    def test_a_failed_runner_is_said_though_another_tier_passed(self):
+        self.tier(self.jest("tests/a.test.ts", ("WID-2.AC1: b", "pending", "")), 1)
+        config = self.configure()
+        full = self.jest("tests/a.test.ts", ("WID-1.AC1: a", "passed", ""))
+        self.write("full.py", f"import pathlib\npathlib.Path('f.out').write_text({full!r})\n")
+        config["tiers"]["full"] = {"command": [sys.executable, "full.py"], "report": "f.out",
+                                   "filter": "-t"}
+        self.configure(tiers=config["tiers"])
+        status, out = self.results("--view", "developer", "--grep", "WID-1.AC1")
+        self.assertEqual(status, 1, out)
+        self.assertIn("FAIL unit: its runner failed", out)
+
+    def test_a_failure_left_out_is_counted(self):
+        self.tier(self.jest("tests/a.test.ts", ("WID-1.AC10: a", "failed", "x"),
+                            ("WID-1.AC1: b", "passed", "")), 1)
+        status, out = self.results("--view", "developer", "--grep", "WID-1.AC1")
+        self.assertEqual(status, 0, out)
+        self.assertIn("LEFT OUT unit: 1 test of a longer id, 1 failed", out)
+
+    def test_a_filter_is_never_an_option_of_the_runner(self):
+        self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")))
+        self.assertEqual(self.results("--view", "developer", "--grep=--config=x")[0], 2)
+        self.assertFalse((self.root / "args").exists())
+
+    def test_a_long_title_is_a_title(self):
+        title = "WID-1.AC1: " + "a long title " * 40
+        self.tier(JUNIT.format(f'<testcase classname="{title}" name="{title}"/>'))
+        status, out = self.results("--view", "developer")
+        self.assertEqual(status, 0, out)
+        self.assertIn(title.strip(), out)
+
+    def test_only_the_failures_when_asked(self):
+        self.tier(self.jest("tests/a.test.ts", ("a", "passed", ""), ("b", "failed", self.WRONG),
+                            ("c", "pending", "")), 1)
+        status, out = self.results("--view", "developer", "--failures")
+        self.assertEqual(status, 1, out)
+        self.assertIn("FAIL unit b - wrong result", out)
+        self.assertIn("1 passed, 1 failed, 1 skipped", out)
+        for left_out in ("PASS unit", "SKIP unit"):
+            self.assertNotIn(left_out, out)
+
+    def test_a_kept_result_says_what_passed_and_nothing_else(self):
+        self.tier(self.jest("tests/a.test.ts", ("WID-1.AC1: a <b>", "passed", ""),
+                            ("WID-1.AC2: b", "failed", self.WRONG), ("WID-1.AC3: c", "pending", ""))
+                  .replace('"SECRET load"', '"x"'), 1)
+        kept = self.root / ".sds-results/unit.xml"
+        self.results("--view", "tester", "--keep")
+        text = kept.read_text(encoding="utf-8")
+        for secret in ("41", "SECRET", "a.test.ts", "expect"):
+            self.assertNotIn(secret, text)
+        self.assertEqual((self.root / ".sds-results/.gitignore").read_text(encoding="utf-8"), "*\n")
+        scripts = TEMPLATE.parents[2] / "plugins/bioeksen-sds/skills/sds-planning/scripts"
+        read = subprocess.run([sys.executable, "-c", "import sys, pathlib; sys.path[:0] = sys.argv[2:]\n"
+                               "from check_specs import read_results\n"
+                               "print([r[:2] for r in read_results(pathlib.Path(sys.argv[1]))])",
+                               str(kept), str(scripts), str(scripts.parents[1] / "sds-testing/scripts")],
+                              capture_output=True, text=True)
+        self.assertEqual(read.stdout.strip(), "[('WID-1.AC1: a <b>', 'passed'), ('WID-1.AC2: b', "
+                         "'failed'), ('WID-1.AC3: c', 'skipped')]", read.stderr)
+        self.assertFalse((self.root / "r.out").exists())
+
+    def test_a_result_kept_earlier_does_not_outlive_a_tier_that_did_not_run(self):
+        self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")))
+        self.results("--view", "tester", "--keep")
+        self.tier(None, 1)
+        self.results("--view", "tester", "--keep")
+        self.assertFalse((self.root / ".sds-results/unit.xml").exists())
+
+    def test_a_run_whose_runner_failed_is_not_kept_as_a_pass(self):
+        self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")), 1)
+        stale = self.write(".sds-results/other.xml", "<testsuite/>")
+        self.assertEqual(self.results("--view", "tester", "--keep")[0], 1)
+        self.assertFalse((self.root / ".sds-results/unit.xml").exists())
+        self.assertFalse(stale.exists())
+
+    def test_part_of_the_tests_is_not_kept(self):
+        self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")))
+        status, out = self.results("--view", "tester", "--keep", "--grep", "a")
+        self.assertEqual(status, 2, out)
+        self.assertFalse((self.root / ".sds-results").exists())
 
     def test_the_filter_reaches_the_runner(self):
         self.tier(self.jest("tests/a.test.ts", ("a", "passed", "")))

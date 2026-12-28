@@ -330,7 +330,8 @@ A stage is built in this loop. Each step's own skill is normative for it:
 6. **Exit.** The stage ends when all of these hold:
    - the stage's exit criterion passes;
    - each acceptance criterion of its items has a test that passes, per the
-     checker's `--results`;
+     checker's `--results`. The project kit's `/.claude/roles/test_results.py`
+     writes what that takes with `--keep`;
    - each of those tests has a proof that still holds, and no Critical or Major
      finding is open. The record check below exits 0 for every reviewer's
      record. A criterion with two tests needs both proven, so the check takes
@@ -393,7 +394,9 @@ The third form is a stage's exit check. It also reads the reports the runners
 wrote for those tests, Jest's or Vitest's JSON or JUnit XML, and each due
 criterion needs a test citing it that passed, and none that failed. In a
 language it cannot read, the test's name in the report cites the criterion. Give it
-reports of the run just made: it cannot tell an old one. A pass is not proof
+reports of the run just made: it cannot tell an old one. With the project kit,
+whose script deletes each runner's report because it holds expected values, run
+every tier with `--keep` and give the files of `/.sds-results/`. A pass is not proof
 that the test checks its criterion: that is the review's, per **A test that
 cannot fail proves nothing** in `sds-testing/SKILL.md`.
 
