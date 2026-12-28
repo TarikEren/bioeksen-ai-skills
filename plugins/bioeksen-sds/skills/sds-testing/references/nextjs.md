@@ -88,6 +88,8 @@ describes it).
   dependency, which is the user's to decide.
 - **For `check_specs.py --results`**, Jest writes its report with
   `--json --outputFile=<file>`, and Playwright with its `junit` reporter.
+  Where the project has the kit's `/.claude/roles/test_results.py`, its `--keep`
+  writes them to `/.sds-results/` instead.
 
 ## Parallel worktrees
 

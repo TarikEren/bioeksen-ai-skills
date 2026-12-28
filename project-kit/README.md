@@ -60,9 +60,9 @@ changes neither, and keeps a record the other two never read.
 | File | Does |
 |------|------|
 | `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, any write outside its own paths, every command but its own, and starting another agent |
-| `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them. No message it shows holds a stack frame, a code frame or a file path |
-| `prove.py` | Gives a developer or a reviewer a throwaway copy to break a rule in, without the files their role does not see, and runs the tests there |
-| `roles.json` | The project's to fill in: each role's agent names, hidden paths, the paths it writes, those it writes in a throwaway copy, its commands and the sds scripts it runs, the acceptance paths, and the test tiers |
+| `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them. No message it shows holds a stack frame, a code frame or a file path. `--failures` leaves out what passed, and `--keep` writes each tier's titles and statuses to `.sds-results/`, for `check_specs.py --results` |
+| `prove.py` | Gives a developer or a reviewer a throwaway copy to break a rule in, without the files their role does not see, and runs the tests or the program there |
+| `roles.json` | The project's to fill in: each role's agent names, hidden paths, the paths it writes, those it writes in a throwaway copy, its commands and the sds scripts it runs, the acceptance paths, the test tiers, and the programs a throwaway copy can start |
 
 To set it up:
 
@@ -89,7 +89,10 @@ To set it up:
    `test:results:tester` with `--view tester`, which the reviewer runs too,
    `test:prove` as `python3 .claude/roles/prove.py --role developer`, and
    `test:prove:reviewer` with `--role reviewer`.
-4. As the developer and the tester, try to read a file of the other side, and as
+4. List what starts the product in `programs`, as
+   `{"app": ["pnpm", "exec", "next", "dev"]}`: `test:prove start COPY app` then
+   runs it in a throwaway copy, which is how a developer and a reviewer try it.
+5. As the developer and the tester, try to read a file of the other side, and as
    a reviewer to change one of either, and see each refused.
 
 A project whose scaffold already ships a hook and a results script keeps those,

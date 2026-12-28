@@ -14,7 +14,7 @@ A restricted agent:
   In a throwaway copy prove.py made it writes the paths under proves too, which
   is where a reviewer, who writes no code and no test, breaks a rule;
 - searches no folder that holds a hidden path, since the results would show it;
-- runs only the commands listed, and the sds skills' scripts it is given, with
+- runs only the commands listed, and the sds scripts it is given, with
   no shell syntax outside quotes. A command takes arguments only where its entry
   ends in *, and git only the options that show no file's content, unless the
   role sees every file, and then none that writes one. A script that would
@@ -55,11 +55,13 @@ GIT = {
     "add": {"-A": False, "--all": False, "-u": False, "--update": False, "--": False},
     "commit": {"-m": True, "--message": True, "-F": True, "--file": True, "-q": False,
                "--quiet": False},
+    "rm": {"-f": False, "--force": False, "-q": False, "--quiet": False, "--": False},
+    "log": {"-1": False, "--oneline": False, "--format": True},
 }
 # What a role that sees every file may also ask of git: they write only with --output.
 GIT_READS = {"diff", "log", "show", "rev-parse", "merge-base"}
 MESSAGE = {"-m", "--message", "-F", "--file"}
-SKILL_SCRIPT = re.compile(r"/skills/sds-[a-z-]+/scripts/([a-z_]+\.py)$")
+SKILL_SCRIPT = re.compile(r"/(?:skills/sds-[a-z-]+/scripts|project-kit/conformance)/([a-z_]+\.py)$")
 # Git's own store holds every side's files, and a transcript what other agents read.
 ALWAYS_HIDDEN = (".git", ".git/**")
 NEVER_WRITTEN = {".git", ".claude", ".bioeksen", ".bioeksen-sds"}
@@ -147,7 +149,7 @@ def has_shell_syntax(command: str) -> bool:
     return False
 
 
-def check_git(words: list[str], role: dict) -> list[str]:
+def check_git(words: list[str], cwd: Path, role: dict) -> list[str]:
     """The files a git command names, once each of its options is known to be safe."""
     if words[1] in GIT_READS and role["sees_all"]:
         # git takes a shortened option, and --ou is one of --output.
@@ -168,18 +170,32 @@ def check_git(words: list[str], role: dict) -> list[str]:
         if name not in options or (joined and not options[name]):
             raise Refused(f"git {words[1]} takes only {', '.join(options)} here: another option "
                           "may show files your role does not see")
+        if name == "--format" and not joined:
+            raise Refused("write --format=FORMAT")
         given.add(name)
         if options[name]:
             value = value if joined else next(rest, "")
             files += [value] if name in ("-F", "--file") else []
     if words[1] == "commit" and not given & MESSAGE:
         raise Refused("give the commit's message with -m or -F")
+    if words[1] == "log" and (files or "-1" not in given):
+        raise Refused("git log shows your role the last commit's message alone: git log -1")
+    if words[1] == "rm":
+        for name in files or [""]:
+            # git deletes a link itself, so the link is judged, and not what it leads to.
+            path = resolve(os.path.dirname(name) or ".", cwd) / os.path.basename(name)
+            # A pattern, or a folder, could name files that are not the role's own.
+            if not path.is_file() or name.startswith(":"):
+                raise Refused("git rm takes the path of each file here, and no folder or pattern")
+            if is_hidden(path, role):
+                raise Refused("the command names a file your role does not see")
+            check_write(path, role)
     return files
 
 
 def is_sds_script(words: list[str], cwd: Path, role: dict) -> bool:
-    """Whether a command runs a script of the sds skills that the role is given, from
-    the installed plugin or the project's own checkout of it."""
+    """Whether a command runs a script of the sds skills or the kit that the role is
+    given, from the installed plugin or the project's own checkout of them."""
     if len(words) < 2 or words[0] not in ("python", "python3"):
         return False
     script = resolve(words[1], cwd)
@@ -227,7 +243,7 @@ def check_command(command: str, cwd: Path, role: dict) -> None:
                 break
         else:
             raise Refused(f"your role runs only: {allowed}")
-        files = check_git(words, role) if words[0] == "git" else words
+        files = check_git(words, cwd, role) if words[0] == "git" else words
     for word in files:
         for part in {word, word.partition("=")[2]} - {""}:
             if is_hidden(resolve(part, cwd), role):

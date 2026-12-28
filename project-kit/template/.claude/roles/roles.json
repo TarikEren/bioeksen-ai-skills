@@ -20,13 +20,16 @@
         "pnpm run build",
         "git status *",
         "git add *",
-        "git commit *"
+        "git commit *",
+        "git rm *",
+        "git log -1 *"
       ],
       "scripts": [
         "read_facts.py",
         "check_comments.py",
         "scan_tests.py",
-        "mint_change_id.py"
+        "mint_change_id.py",
+        "check_service.py"
       ]
     },
     "tester": {
@@ -49,7 +52,9 @@
         "pnpm run lint",
         "git status *",
         "git add *",
-        "git commit *"
+        "git commit *",
+        "git rm *",
+        "git log -1 *"
       ],
       "scripts": [
         "read_facts.py",
@@ -83,10 +88,12 @@
         "check_comments.py",
         "scan_tests.py",
         "check_specs.py",
-        "review_record.py"
+        "review_record.py",
+        "check_service.py"
       ]
     }
   },
   "acceptance": ["tests/**", "e2e/**"],
-  "tiers": {}
+  "tiers": {},
+  "programs": {}
 }
