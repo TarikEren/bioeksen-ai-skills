@@ -504,6 +504,7 @@ class ProveTest(ProjectTest):
         other = self.new(role="reviewer") / "tests/a.test.ts"
         for given in (str(hidden), f"-i{hidden}", f"-vi{hidden}", f"--file={hidden}",
                       os.path.relpath(hidden, copy), f"-vi{os.path.relpath(hidden, copy)}",
+                      "-inode_modules/x/../../tests/a.test.ts",
                       str(other), f"-i{other}", f"../{other.parents[1].name}/tests/a.test.ts"):
             status, out = self.prove("start", str(copy), "app", given)
             self.assertEqual(status, 2, out)
@@ -791,6 +792,21 @@ class ResultsTest(ProjectTest):
         status, out = self.results("--view", "developer", "--grep", "WID-1.AC1")
         self.assertEqual(status, 1, out)
         self.assertIn("FAIL unit: its runner failed", out)
+
+    def test_a_runner_that_failed_with_no_test_is_said(self):
+        self.tier("<testsuites></testsuites>", 1)
+        config = self.configure()
+        full = self.jest("tests/a.test.ts", ("WID-1.AC1: a", "passed", ""))
+        self.write("full.py", f"import pathlib\npathlib.Path('f.out').write_text({full!r})\n")
+        config["tiers"]["full"] = {"command": [sys.executable, "full.py"], "report": "f.out",
+                                   "filter": "-t"}
+        self.configure(tiers=config["tiers"])
+        status, out = self.results("--view", "tester")
+        self.assertEqual(status, 0, out)  # an empty tier fails nothing alone
+        self.assertIn("NO TEST unit: its runner failed too", out)
+        # Under a filter a runner may fail because no test of the tier matched.
+        out = self.results("--view", "tester", "--grep", "WID-1.AC1")[1]
+        self.assertNotIn("failed too", out)
 
     def test_a_failure_left_out_is_counted(self):
         self.tier(self.jest("tests/a.test.ts", ("WID-1.AC10: a", "failed", "x"),

@@ -133,7 +133,7 @@ reading, makes the change `normal`: what looked harmless was not.
 - **Every new or changed test of the high-risk part is proven**, the developer's
   own included, and none is left to a sample.
 - **Try to cause the damage the plan's risk part names**, in the throwaway copy
-  of **Proving the tests**, on disposable data: call as the person who may not,
+  of **Proving the tests**, on disposable data, from a test you write in that copy: call as the person who may not,
   run the migration on rows that break it, send it twice. Report what you tried
   and what stopped it. Damage you could cause is a finding. What you could not try
   is under *Not verified*.
@@ -381,7 +381,8 @@ Never do any of the following:
   ends. If a finding needs a reproduction you cannot run, describe it in the
   review;
 - run database migrations, seeds, or test suites that create or reset
-  databases, unless the task says so;
+  databases, unless the task says so, or **A high-risk change** needs one, and
+  then only on a disposable database;
 - run a production build unless asked;
 - print the contents of `.env` files or other secrets.
 

@@ -96,7 +96,7 @@ confirm that it exists. `PERM-4152`, step 9, is for a target the caller may
 already know of, such as a shared document only its owner may edit. The rule and
 its reason are in `sds-logging/references/code-prefixes.md`. It is met by looking
 a record up by its identifier *and* its owner, in one query, so that a stranger's
-record is never loaded.
+record is never loaded. How the attempt is still logged is in the same place.
 
 A 401 or 403 response MUST NOT reveal whether the target exists, which claim
 failed, or whether the principal exists. The `code` distinguishes the cases

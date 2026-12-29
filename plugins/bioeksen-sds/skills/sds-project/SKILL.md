@@ -44,7 +44,8 @@ monorepo the root's facts hold for every unit, and a unit MAY record its own
 recorded at its root only.
 
 `.bioeksen/test-paths`, the kit's list of test paths, is not a choice and is
-never asked; the project kit's README describes it.
+never asked; the project kit's README describes it. Neither is
+`.bioeksen/high-risk-paths`, which **The risk level** describes.
 
 ## Services
 
@@ -211,9 +212,9 @@ of its tasks has a level, `normal` or `high`, in the stage plan.
 
 `.bioeksen/high-risk-paths`, at the repository's root, lists the project's high-risk
 paths, one glob a line, `#` for a comment. They add to those the check knows:
-migrations, folders named `auth`, the CI definition, `.bioeksen/`, `.claude/` and
+migrations, folders named `auth` or `(auth)`, `auth.ts` and `proxy.ts`, the CI definition, `.bioeksen/`, `.claude/` and
 `.githooks/`. A change to one is never small, and the check points it out to the
-review when it does not say it is high-risk. No check can tell which code reads and
+review when it does not say it is high-risk, as it does a breaking change. No check can tell which code reads and
 writes stored data, because it has no usual place. So propose its path to the user in
 the change that first stores something, and a line whenever you meet other code
 that belongs there, such as the module that takes payments. Without the file, the

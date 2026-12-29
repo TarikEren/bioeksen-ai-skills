@@ -35,7 +35,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -135,10 +134,9 @@ def made_here(given: str) -> Path | None:
 
 def names_the_project(argument: str, copy: Path) -> bool:
     """Whether an argument leads into the project, or another copy of it, from any
-    place a path in it can start: an option may stand before it, as in -vi/a/b."""
-    starts = {0, argument.find("=") + 1, *(m.start() for m in re.finditer(r"/|\.\.", argument))}
+    place in it: an option may stand before the path, as in -vi/a/b or -cfolder/../a."""
     copies = f"{copy.parent.as_posix()}/{PREFIX}"
-    for start_at in starts:
+    for start_at in range(len(argument)):
         path = Path(os.path.realpath(copy / argument[start_at:]))
         if path.is_relative_to(copy):
             continue

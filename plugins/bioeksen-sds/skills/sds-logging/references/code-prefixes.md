@@ -117,9 +117,14 @@ edit is step 9. A 403 would confirm the identifier to anyone who guesses one,
 and two answers for "not there" and "not yours" let a caller count another
 user's records. The request passes the same validation, in the same order, as one
 for a target nobody has, so its answers never differ. When in doubt, the caller
-may not know. The log record carries the response's code, and
-says in its tail what the response does not, such as `owner=other`, so
-operators can still find someone trying identifiers.
+may not know.
+
+The response says nothing of the difference, and the log SHOULD. A lookup by
+identifier and owner misses alike in both cases, so after a miss, and with the
+response already decided, the app asks once more whether the identifier exists,
+and reads nothing else of the record. When it does, the record carries the
+response's code, the type `SECURITY` and `owner=other` in its tail, so operators
+can still find someone trying identifiers, for as long as other refusals are kept.
 
 Method, size and media type are then evaluated before the body is parsed,
 because a body the endpoint will not read cannot be validated — and still
@@ -215,6 +220,7 @@ MAY use a different figure and MUST record that it has.
 |------|------|
 | Any `AUTH-` or `PERM-` code | `SECURITY` |
 | Any `JOB-` code | `JOB` |
+| `RES-4200` or `VAL-4006` for a record known to belong to another principal | `SECURITY` |
 | Every other code | `APP` |
 
 **Message prose**

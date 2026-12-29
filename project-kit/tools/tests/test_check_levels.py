@@ -72,6 +72,11 @@ class LevelTest(RepositoryTest):
         self.change("fix: x", {"src/client.py": "# Code generated. DO NOT EDIT.\n" + LINES}, SMALL)
         self.assertPasses()
 
+    def test_a_file_that_only_now_says_it_is_generated_counts(self):
+        self.change("refactor: x", {"src/app.py": "# Do not edit without asking.\n"
+                                    + self.edited(100)}, SMALL)
+        self.assertRefused(str(SMALL_LINES))
+
     def test_a_deleted_or_moved_file_is_counted_by_its_changed_lines(self):
         self.git("mv", "src/app.py", "src/moved.py")
         self.change("refactor: x", {}, SMALL)
@@ -111,7 +116,8 @@ class LevelTest(RepositoryTest):
     def test_a_high_risk_path_is_not_small(self):
         for path in ("db/migrations/002.sql", "src/auth/session.py", ".github/workflows/ci.yml",
                      ".gitlab-ci.yml", ".bioeksen/test-paths", ".claude/roles/roles.json",
-                     "apps/web/.bioeksen/depends-on"):
+                     "apps/web/.bioeksen/depends-on", ".claude/agents/reviewer.md",
+                     "src/auth.ts", "src/proxy.ts", "src/app/(auth)/login/page.tsx"):
             with self.subTest(path):
                 self.git("reset", "-q", "--hard", self.base)
                 self.change("chore: x", {path: "x\n"}, SMALL)
@@ -132,6 +138,9 @@ class LevelTest(RepositoryTest):
         self.change("fix: x", {"src/billing/total.py": "x\n"}, SMALL)
         self.assertRefused("src/billing/total.py")
         self.git("reset", "-q", "--hard", self.base)
+        self.change("docs: x", {"src/billing/rules.md": "x\n"}, SMALL)
+        self.assertRefused("src/billing/rules.md")
+        self.git("reset", "-q", "--hard", self.base)
         self.change("fix: x", {"db/migrations/002.sql": "x\n"}, SMALL)
         self.assertRefused("db/migrations/002.sql")
 
@@ -147,6 +156,12 @@ class LevelTest(RepositoryTest):
     def test_a_high_risk_change_that_says_so_is_not_noted(self):
         self.change("feat!: x", {"db/migrations/002.sql": LINES}, "Risk-Level: high")
         self.assertNotIn("note:", self.assertPasses())
+
+    def test_a_breaking_change_without_the_level_is_noted(self):
+        self.change("feat(app)!: x", {"src/app.py": self.edited(1)}, "BREAKING CHANGE: x is gone")
+        out = self.assertPasses()
+        self.assertIn("note:", out)
+        self.assertIn("breaking", out)
 
     def test_a_change_of_two_levels_is_noted(self):
         self.change("fix: x", {"src/app.py": self.edited(1)}, SMALL)
