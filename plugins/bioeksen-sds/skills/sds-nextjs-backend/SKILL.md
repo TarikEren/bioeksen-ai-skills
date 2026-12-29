@@ -138,7 +138,8 @@ The references hold the TypeScript background: `references/type-system.md`,
   signed-out user. It is never the authorisation layer.
 - **Deny by default, and authorise the object.** The caller must be allowed
   to act on *this* record, not merely hold a role. A missing ownership check
-  is an IDOR.
+  is an IDOR. Look the record up by its id and its owner in one query, and answer
+  a stranger's as one that does not exist, per `sds-auth/SKILL.md`.
 - **Guard destructive operations harder.** Deletes and irreversible changes
   may warrant re-authentication or an elevated session, and they fail loudly
   when a check misses.
@@ -271,7 +272,7 @@ repositories and services that use the schema; `sds-database` § 5 and
 - **`cookies()`, `headers()`, `params` and `searchParams` are asynchronous.**
   Await them.
 - **Malformed URL input on a page** (an id that does not parse, a record that
-  does not exist) calls `notFound()`. It does not reach the error boundary.
+  does not exist, or that the user may not know exists) calls `notFound()`. It does not reach the error boundary.
 - **`forbidden()` and `unauthorized()` are experimental** in this version.
   Do not depend on them unless the project enables `authInterrupts`.
 

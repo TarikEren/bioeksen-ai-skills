@@ -418,8 +418,8 @@ MAY override it and record that it has.
 | Success | The record is created and returned |
 | Validation | Each field empty, too long, the wrong type, on each boundary; an unknown key under a strict schema |
 | Unauthenticated | No session or credential |
-| Unauthorised | Another user's record; a missing permission |
-| Not found | An id that does not exist, and one that does not parse |
+| Unauthorised | A missing permission; a change to a record only its owner may change |
+| Not found | An id that does not exist, one that does not parse, and another user's record |
 | Conflict | A duplicate; a stale version |
 | State | Every transition the state machine forbids, not only the allowed ones |
 | Concurrency | Two writers at once, where the rule depends on a read |
@@ -566,8 +566,8 @@ flaky, slow or hard to set up. That would hide a test; this records a defect.
 
 - **No credential:** the status and error code the authentication standard
   names.
-- **Another user's record:** the rejection the standard names, with nothing
-  about the record in the body.
+- **Another user's record:** not found, exactly as for an id no record has, per
+  `sds-auth/SKILL.md`.
 - **A malformed body:** a validation error. **An id that does not parse:** not
   found, as for an id that does not exist.
 - **The response carries only its DTO's fields:** no internal ids, paths,
