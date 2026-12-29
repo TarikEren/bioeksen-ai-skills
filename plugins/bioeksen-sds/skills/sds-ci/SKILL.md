@@ -370,6 +370,8 @@ the host allows; no sandbox can reach that engine.
   A refused run ends as `JOB-5000` with its rule in the structured tail,
   e.g. `reason=protected-path`, per **Domain failures** in
   `sds-logging/references/code-prefixes.md`. Nothing is pushed.
+- **No high-risk change.** Nobody is there to agree to one before its code, so the
+  model reports it and stops, per **The risk level** in `sds-project/SKILL.md`.
 - **The bot account** can push to `ai/**` and open pull requests. It is never
   an administrator and never a reviewer, and it cannot approve.
 - **Merging** an AI pull request takes a person's approval, like any other

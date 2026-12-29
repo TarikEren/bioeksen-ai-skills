@@ -143,6 +143,9 @@ In a shared database:
 
 ## 4. Migrations
 
+A migration is never a small change, and one that drops, narrows, rewrites or locks
+stored data is high-risk, per **The risk level** in `sds-project/SKILL.md`.
+
 A migration runs against the data the database holds, not an empty one, and
 it cannot be taken back once applied. Write each one for the production
 database.

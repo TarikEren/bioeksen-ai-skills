@@ -283,7 +283,8 @@ writes it, because each must not shape what the other is held to.
 | The stage | Its items, its exit criterion, and the *Pending* rules in force for it |
 | The contract | The API surface with its error codes, the data model with its migrations, the UI with its accessible names and dictionary keys, and the test seams. The acceptance tests reach the code only through it |
 | The skeleton | Under tests first, the task that builds the contract's surface before any behaviour, per the stack skill's **Skeleton** rules, so the tests compile and fail for the missing behaviour. None under implementation first |
-| The tasks | In order. Each names the criteria it closes, its *Done when*, and the test tier for each criterion, per `sds-testing/SKILL.md` |
+| The tasks | In order. Each names the criteria it closes, its *Done when*, the test tier for each criterion, per `sds-testing/SKILL.md`, and its level, `normal` or `high`, per **The risk level** in `sds-project/SKILL.md` |
+| The risk | For each `high` task: the worst realistic damage and whom it reaches, how it would be noticed, and how it is undone, or that it cannot be. The way back is written as steps, for the reviewer to try. The user agrees to this part before any code is written, and the plan names who agreed. Once the steps were tried, it also holds what happened, per **The way back** below |
 | Fixtures and helpers | The data each tier needs, and the helpers to reuse or add |
 
 The acceptance criteria are the cases, so the plan cites them and never
@@ -299,13 +300,35 @@ The plan then cites it. A rule that only the plan holds is built and never
 tested, because a test asserts only what a criterion states, and it is lost when
 the next stage's plan replaces this one.
 
+### The way back
+
+Before the code exists, a way back is a guess: nobody can yet undo a change that is
+not made. So it is agreed twice:
+
+1. **Before any code**, the user agrees to the damage, the signs of it and the steps
+   back as written.
+2. **Once the change is built, and before it reaches main**, the reviewer tries the
+   steps as written, on disposable data the new code has written, until the
+   previous release runs on what they leave. The project kit's
+   `/.claude/roles/prove.py` copies that release with `new --at <tag>` and runs it
+   with `start`, which also runs each step's own command, once `programs` in
+   `roles.json` names it. Before a first release there is none, and the plan says so.
+
+The plan then holds the steps that worked and what they printed. **The user agrees
+again**, to what was seen: when they approve the merge if the steps worked as
+written, and before anything else is built on the change if a step had to be
+corrected or data was lost, because that is not the risk they agreed to.
+
 ## The stage loop
 
-A stage is built in this loop. Each step's own skill is normative for it:
+A stage is built in this loop. Each step's own skill is normative for it. A
+small change, per **The risk level** in `sds-project/SKILL.md`, does not enter it:
+it has no plan and belongs to no stage, and reaches main on its own.
 
 1. **Decisions.** List the stage's *Pending* decisions. Their rules are in
    force; ask the questions that are not yet asked.
-2. **Plan.** Write the stage plan (**The stage plan**).
+2. **Plan.** Write the stage plan (**The stage plan**). When a task is `high`, stop
+   until the user has agreed to its risk part.
 3. **Skeleton.** Under tests first only: build the contract's surface, with
    no behaviour, per the stack skill.
 4. **Tests and build**, in the project's order, per **The order** in
@@ -337,6 +360,9 @@ A stage is built in this loop. Each step's own skill is normative for it:
      record. A criterion with two tests needs both proven, so the check takes
      the acceptance tests' folders;
    - each Minor finding still open has been listed to the user;
+   - where a task was `high`, the user has read what the reviewer found when it
+     tried to cause the damage, and what the way back did when it was tried, and
+     approved the merge;
    - the coverage floor, the typecheck, the linter and the production build
      pass. Whoever runs the loop runs them here, whatever a role reported: the
      reviewer does not build, and a developer's build came before the last fix.

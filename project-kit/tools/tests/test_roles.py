@@ -288,7 +288,8 @@ class GuardTest(ProjectTest):
                         "git log --oneline --no-merges abc..HEAD", "git diff HEAD~1 -- src",
                         "git rev-parse HEAD", "git merge-base --is-ancestor abc HEAD",
                         "pnpm run typecheck", "pnpm run test:results:tester --grep WID-1.AC1",
-                        "pnpm run test:prove:reviewer new"):
+                        "pnpm run test:prove:reviewer new",
+                        "pnpm run test:prove:reviewer new --at v0.1.0"):
             self.assertAllowed("code-reviewer", "Bash", command=command)
         for command in ("echo x > src/a.ts", "sed -i s/a/b/ src/a.ts", "tee src/a.ts",
                         "git diff --output=src/a.ts", "git log -p --output src/a.ts",
@@ -428,6 +429,57 @@ class ProveTest(ProjectTest):
         self.assertTrue((copy / ".bioeksen-sds/project-kit/x.py").is_file())
         self.assertEqual(self.prove("remove", str(copy))[0], 0)
         self.assertTrue((self.root / ".bioeksen-sds/project-kit/x.py").is_file())
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", *args],
+                       cwd=self.root, check=True, capture_output=True)
+
+    def test_a_copy_of_an_older_version(self):
+        self.write("src/old.ts", "gone later")
+        self.write("src/a.ts", "as released")
+        self.write("apps/x/.bioeksen/software-id", "x")
+        self.write("apps/x/tests/b.test.ts", "Expected: 41")
+        (self.root / "src/link.ts").symlink_to("../tests/a.test.ts")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "feat: x")
+        self.git("tag", "v0.1.0")
+        shutil.rmtree(self.root / "apps")
+        (self.root / "src/old.ts").unlink()
+        self.write("src/a.ts", "x")
+        self.write("src/new.ts", "x")
+        self.write(".bioeksen-sds/project-kit/x.py", "x")
+        config = self.configure()
+        config["roles"]["reviewer"]["hidden"] = ["tests/**", "docs/**"]
+        self.configure(roles=config["roles"])
+        copy = self.new("--at", "v0.1.0", role="reviewer")
+        self.assertEqual((copy / "src/a.ts").read_text(encoding="utf-8"), "as released")
+        self.assertTrue((copy / "src/old.ts").is_file())
+        self.assertFalse((copy / "src/new.ts").exists())
+        self.assertTrue((copy / "node_modules/x/index.js").is_file())
+        self.assertTrue((copy / ".bioeksen-sds/project-kit/x.py").is_file())
+        # What the role may not see is today's to say, and not the old version's.
+        for hidden in ("tests/a.test.ts", "apps/x/tests/b.test.ts", "docs/specs/README.md",
+                       "src/link.ts", ".git"):
+            self.assertFalse((copy / hidden).exists(), hidden)
+        self.assertEqual((copy / ".claude/roles/roles.json").read_bytes(),
+                         (self.root / ".claude/roles/roles.json").read_bytes())
+        self.assertEqual(self.prove("run", str(copy), role="reviewer")[0], 1)
+        self.assertEqual((self.root / "src/a.ts").read_text(encoding="utf-8"), "x")
+        config["roles"]["reviewer"]["hidden"] = []
+        self.configure(roles=config["roles"])
+        self.assertTrue((self.new("--at", "v0.1.0", role="reviewer") / "tests/a.test.ts").is_file())
+        # An older version may keep the acceptance tests where today's paths do not look.
+        status, out = self.prove("new", "--at", "v0.1.0")
+        self.assertEqual(status, 2, out)
+        self.assertNotIn("sds-prove-", out)
+
+    def test_a_version_that_does_not_exist_makes_no_copy(self):
+        for given in ("v9.9.9", "--output=x", ""):
+            before = set(Path(tempfile.gettempdir()).glob("sds-prove-*"))
+            status, out = self.prove("new", f"--at={given}", role="reviewer")
+            self.assertEqual(status, 2, out)
+            self.assertIn("NOT RUN", out)
+            self.assertEqual(set(Path(tempfile.gettempdir()).glob("sds-prove-*")), before)
 
     def test_the_program_is_started_in_the_copy(self):
         self.write("src/app.py", "import pathlib, sys\nprint(pathlib.Path('src/a.ts').read_text(),"

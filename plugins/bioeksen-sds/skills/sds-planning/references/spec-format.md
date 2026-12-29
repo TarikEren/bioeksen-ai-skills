@@ -250,9 +250,16 @@ a stub, and the migration.}
 
 ## Tasks
 
-| Task | Closes | Tier per criterion |
-|---|---|---|
-| T1 {name} | {PREFIX}-{nn}.AC1 to AC4 | AC1-AC3 unit; AC4 integration |
+| Task | Closes | Tier per criterion | Level |
+|---|---|---|---|
+| T1 {name} | {PREFIX}-{nn}.AC1 to AC4 | AC1-AC3 unit; AC4 integration | {normal or high} |
+
+## Risk
+
+{For each high task: the worst realistic damage and whom it reaches, how it would
+be noticed, the steps that undo it, or that it cannot be undone, and who agreed to it
+before any code. Then, once they were tried: what they printed, what was corrected,
+and who agreed again. "None" when every task is normal.}
 
 ## Fixtures and helpers
 
@@ -267,6 +274,8 @@ a stub, and the migration.}
 - **Each task's Closes column is its *Done when***: the task is done when
   those criteria's tests pass. A reviewer checks that every criterion of the
   stage's items is in exactly one task.
+- **The level** is set per **The risk level** in `sds-project/SKILL.md`. A plan that
+  names the damage first is one the user can refuse while refusing is still free.
 - **The tier** is the lowest that can prove each criterion, per
   `sds-testing/SKILL.md`, decided before the tests or the code are written so the tester
   and the developers expect the same seams.

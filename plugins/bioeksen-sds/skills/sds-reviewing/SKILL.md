@@ -105,6 +105,43 @@ types, the database reviewer its queries and transactions. When the scope
 holds the other reviewer's part, list those paths under *Not reviewed* in the
 report, naming the reviewer, rather than reviewing them lightly.
 
+### By risk level
+
+The level comes from **The risk level** in `sds-project/SKILL.md`. **Check it
+first, in every review**: a change marked below its level is a Major finding, and
+goes back for the steps it skipped. Read what the project kit's level check noted,
+since it cannot tell what a change means. A `normal` change gets the whole of
+Part A and Part B. The other two differ from it as follows.
+
+**A small change** gets one reading, by a reviewer or a person who did not write
+it. The person who merges it MAY be that reader. They check that:
+
+- the level is right, each point of *Small* and *High-risk* in turn;
+- the code does what the cited criterion says, in the callers too, and nothing
+  else;
+- the test was seen failing for the missing behaviour, from the author's report
+  or by running it, and no other test was weakened;
+- nothing under **Security** in § 4 is touched.
+
+It leaves no review file, log row or proof, unless the project's conventions
+require a record of every review. The author fixes what the reading finds and it
+is read once more. A Critical finding, or anything still wrong after that second
+reading, makes the change `normal`: what looked harmless was not.
+
+**A high-risk change** gets everything a normal one does, and:
+
+- **Every new or changed test of the high-risk part is proven**, the developer's
+  own included, and none is left to a sample.
+- **Try to cause the damage the plan's risk part names**, in the throwaway copy
+  of **Proving the tests**, on disposable data: call as the person who may not,
+  run the migration on rows that break it, send it twice. Report what you tried
+  and what stopped it. Damage you could cause is a finding. What you could not try
+  is under *Not verified*.
+- **Try the way back**, per **The way back** in `sds-planning/SKILL.md`, exactly as
+  the plan writes it, with the previous release from `prove.py new --at <tag>`. A
+  step that fails, or that loses data the plan does not name, is a finding. Where
+  the plan says there is no way back, check that the user agreed to that.
+
 ## 3. The rules to review against
 
 | What changed | Review it against |

@@ -63,7 +63,7 @@ changes neither, and keeps a record the other two never read.
 |------|------|
 | `role_guard.py` | A `PreToolUse` hook, registered in `.claude/settings.json`. It refuses a restricted agent every hidden file, any search that would cover one, any write outside its own paths, every command but its own, and starting another agent |
 | `test_results.py` | The results-only interface: it runs the project's test tiers and prints what the role may see of them. No message it shows holds a stack frame, a code frame or a file path. `--failures` leaves out what passed, and `--keep` writes each tier's titles and statuses to `.sds-results/`, for `check_specs.py --results` |
-| `prove.py` | Gives a developer or a reviewer a throwaway copy to break a rule in, without the files their role does not see, and runs the tests or the program there |
+| `prove.py` | Gives a developer or a reviewer a throwaway copy to break a rule in, without the files their role does not see, and runs the tests or the program there. For a reviewer, `new --at` copies an earlier release instead, to try the way back of a high-risk change |
 | `roles.json` | The project's to fill in: each role's agent names, hidden paths, the paths it writes, those it writes in a throwaway copy, its commands and the sds scripts it runs, the acceptance paths, the test tiers, and the programs a throwaway copy can start |
 
 To set it up:
