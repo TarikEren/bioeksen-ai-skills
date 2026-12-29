@@ -255,7 +255,8 @@ exact YAML and the reason; you never edit the CI definition.
   pull request: one `Change-Id` per commit, carrying the id `sds-commit` gives
   it, and in a monorepo exactly the `Affects:` and `Changes-Package:` trailers
   its paths give it; and a test or a `Test-Exempt:` trailer on every `feat`
-  and `fix` (`sds-testing`). It also scans the changed test files for tests that
+  and `fix` (`sds-testing`); and that a change marked `Risk-Level: small` is small,
+  per **The risk level** in `sds-project/SKILL.md`. It also scans the changed test files for tests that
   cannot prove anything, and checks the specification: every criterion a test
   cites exists, and every one due before the current stage has a test. A
   project that keeps its specification elsewhere passes `--specs`. It runs the kit at the release
@@ -369,6 +370,8 @@ the host allows; no sandbox can reach that engine.
   A refused run ends as `JOB-5000` with its rule in the structured tail,
   e.g. `reason=protected-path`, per **Domain failures** in
   `sds-logging/references/code-prefixes.md`. Nothing is pushed.
+- **No high-risk change.** Nobody is there to agree to one before its code, so the
+  model reports it and stops, per **The risk level** in `sds-project/SKILL.md`.
 - **The bot account** can push to `ai/**` and open pull requests. It is never
   an administrator and never a reviewer, and it cannot approve.
 - **Merging** an AI pull request takes a person's approval, like any other

@@ -42,7 +42,7 @@ from pathlib import Path
 from change_id import repo_root
 from commit_msg import SUBJECT, TEST_EXEMPTIONS, TESTED_TYPES, clean, paragraphs
 from exemptions import earlier_on_branch, git, refusal
-from units import predates_monorepo
+from units import not_an_option, predates_monorepo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugins" / "bioeksen-sds"
                        / "skills" / "sds-testing" / "scripts"))
@@ -184,9 +184,9 @@ def findings(root: Path, revisions: str,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check that feat and fix commits "
                                                  "change a test.")
-    parser.add_argument("--range", required=True, metavar="A..B",
+    parser.add_argument("--range", required=True, type=not_an_option, metavar="A..B",
                         help="the revision range to check")
-    parser.add_argument("--main", metavar="REF",
+    parser.add_argument("--main", type=not_an_option, metavar="REF",
                         help="the main branch, so that a unit's acceptance tests are found on "
                              "its branch before the range too")
     parser.add_argument("--root", type=Path,

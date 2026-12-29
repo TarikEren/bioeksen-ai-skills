@@ -89,7 +89,10 @@
         "scan_tests.py",
         "check_specs.py",
         "review_record.py",
-        "check_service.py"
+        "check_service.py",
+        "check_levels.py",
+        "check_tests.py",
+        "check_project.py"
       ]
     }
   },

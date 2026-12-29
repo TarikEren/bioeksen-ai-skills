@@ -138,7 +138,8 @@ changes. Without that, any feature would reach main untested under a label:
 - **`docs`**: only prose files change, and comments in code.
 - **`config`**: only configuration files change, and strings and numbers in
   code. A value changed in code is listed for the review, which decides
-  whether it is configuration or a rule.
+  whether it is configuration or a rule. A value the specification states, such
+  as a limit, is a rule: it changes there first, and a test fails before it.
 - **`generated`**: a file marked as generated changes, by a header such as
   `DO NOT EDIT` or by `linguist-generated` in `.gitattributes`, and no code
   without that mark.
@@ -175,7 +176,7 @@ nothing**. Refactor with everything green.
 ## Acceptance tests
 
 Every unit of development — a feature, a sprint, a task — MUST have acceptance
-tests written by someone who has not seen its code, for a developer who does
+tests, unless it is a small change (**A small change**), written by someone who has not seen its code, for a developer who does
 not see them. Under tests first they are red before the code exists; under
 implementation first they are written once it is done. Either way the reviewer,
 who sees both the tests and the code, proves each one by breaking its rule, per
@@ -206,6 +207,30 @@ the other. A test written blind to the code cannot be bent to it, and code
 written blind to the test can pass it only by doing what the specification
 says. Two people who never saw each other's work agreeing on the result is the
 evidence one author cannot give.
+
+### A small change
+
+A small change, per **The risk level** in `sds-project/SKILL.md`, adds no
+criterion, so it needs no new acceptance test, no tester and no skeleton. One
+author writes the test and the code, in the project's order:
+
+- **The test is the author's own**, beside the code or in the project's own test
+  folders, never among the acceptance tests. It is at the lowest tier that can
+  prove the claim, and names the criterion or the decision the code broke.
+- **It is seen failing for the missing behaviour, like any other.** For a bug, a
+  run against the code before the fix is that proof, and no rule has to be broken
+  again. Otherwise prove it per **A test that cannot fail proves nothing**.
+- **A refactor, or a change that `Test-Exempt:` covers, needs no new test**, as at
+  every level.
+- **The acceptance tests still run, unread and unchanged**, through the
+  results-only interface, and pass. A change that needs one of them changed is not
+  small.
+- **When an acceptance test cites the criterion and missed the bug**, say so in the
+  report. The tester closes that gap with the next change to the area.
+
+What is lost is the second author, who could not have bent the test to the code.
+The limits on what is small, and the reading by somebody else, are what stand in
+for them.
 
 ### Two kinds of test, two owners
 
@@ -418,8 +443,8 @@ MAY override it and record that it has.
 | Success | The record is created and returned |
 | Validation | Each field empty, too long, the wrong type, on each boundary; an unknown key under a strict schema |
 | Unauthenticated | No session or credential |
-| Unauthorised | Another user's record; a missing permission |
-| Not found | An id that does not exist, and one that does not parse |
+| Unauthorised | A missing permission; a change to a record only its owner may change |
+| Not found | An id that does not exist, one that does not parse, and another user's record |
 | Conflict | A duplicate; a stale version |
 | State | Every transition the state machine forbids, not only the allowed ones |
 | Concurrency | Two writers at once, where the rule depends on a read |
@@ -566,8 +591,8 @@ flaky, slow or hard to set up. That would hide a test; this records a defect.
 
 - **No credential:** the status and error code the authentication standard
   names.
-- **Another user's record:** the rejection the standard names, with nothing
-  about the record in the body.
+- **Another user's record:** not found, exactly as for an id no record has, per
+  `sds-auth/SKILL.md`.
 - **A malformed body:** a validation error. **An id that does not parse:** not
   found, as for an id that does not exist.
 - **The response carries only its DTO's fields:** no internal ids, paths,

@@ -1,6 +1,6 @@
 ---
 name: sds-auth
-description: BioEksen authentication and authorization conventions. Use when protecting an endpoint, deciding which credential a caller needs, validating a token, or choosing the error code for a rejected request.
+description: BioEksen authentication and authorization conventions. Use when protecting an endpoint, deciding which credential a caller needs, validating a token, answering a request for somebody else's record, or choosing the error code for a rejected request.
 ---
 
 # Authentication and Authorization
@@ -71,7 +71,7 @@ disagree that file wins and this one MUST be corrected.
 | 6 | Verification needs the identity provider and it is unreachable | `AUTH-5500` | 503 |
 | 7 | The endpoint accepts only some origins, and the request's `Origin` is not one of them | `PERM-4153` | 403 |
 | 8 | Authenticated; endpoint requires operator, caller is not one — an app, or a person without the operator scope and role | `PERM-4151` | 403 |
-| 9 | Authenticated; target belongs to another principal | `PERM-4152` | 403 |
+| 9 | Authenticated; target belongs to another principal, and the caller may know it exists | `PERM-4152` | 403 |
 | 10 | Authenticated; not permitted for any other reason | `PERM-4150` | 403 |
 
 Expiry is checked before signature validity so that an expired token yields
@@ -89,6 +89,14 @@ Each step is a test to write before the check it covers: the Auth table in
 `sds-testing/references/contract-tests.md` has a case for every one.
 
 ## What a rejection may say
+
+**A record that belongs to another principal is not found**: 404 with
+`RES-4200`, exactly as for an identifier no record has, because a 403 would
+confirm that it exists. `PERM-4152`, step 9, is for a target the caller may
+already know of, such as a shared document only its owner may edit. The rule and
+its reason are in `sds-logging/references/code-prefixes.md`. It is met by looking
+a record up by its identifier *and* its owner, in one query, so that a stranger's
+record is never loaded. How the attempt is still logged is in the same place.
 
 A 401 or 403 response MUST NOT reveal whether the target exists, which claim
 failed, or whether the principal exists. The `code` distinguishes the cases

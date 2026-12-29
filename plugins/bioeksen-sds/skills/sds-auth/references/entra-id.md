@@ -10,16 +10,18 @@ How a project whose `.bioeksen/identity-provider` is `entra-id` meets
 | `iss` | `https://login.microsoftonline.com/{tenantId}/v2.0` |
 | Discovery | `{iss}/.well-known/openid-configuration` |
 | Signing keys | `https://login.microsoftonline.com/{tenantId}/discovery/v2.0/keys` |
-| `aud` | The receiving app's Application ID URI, e.g. `api://bio-inventory` |
+| `aud` | The receiving app's client id, a GUID. That is `AUTH_AUDIENCE`, and never the Application ID URI |
 
 Every app is registered once, with the Application ID URI
 `api://{software-id}`. A caller asks for a token with the client credentials
-grant and the scope `api://{that app}/.default`, so `aud` names the receiving
-app.
+grant and the scope `api://{that app}/.default`. The URI names the app in the
+request only: a version 2 token always carries the app's client id in `aud`, so an
+app that compares `aud` with its URI refuses every token with `AUTH-4101`.
 
 Every app's registration MUST also set:
 
-- **`requestedAccessTokenVersion: 2`**, in its manifest. A version 1 token
+- **`requestedAccessTokenVersion: 2`**, in its manifest, before the Application ID
+  URI is added: a tenant may refuse a URI of this form to an app without it. A version 1 token
   carries no `azp`, which an app needs to tell which app called it. It also
   names its issuer `https://sts.windows.net/{tenantId}/`, so
   it fails the `iss` check and is refused with `AUTH-4101`.

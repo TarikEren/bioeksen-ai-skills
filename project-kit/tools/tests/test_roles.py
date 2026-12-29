@@ -288,7 +288,8 @@ class GuardTest(ProjectTest):
                         "git log --oneline --no-merges abc..HEAD", "git diff HEAD~1 -- src",
                         "git rev-parse HEAD", "git merge-base --is-ancestor abc HEAD",
                         "pnpm run typecheck", "pnpm run test:results:tester --grep WID-1.AC1",
-                        "pnpm run test:prove:reviewer new"):
+                        "pnpm run test:prove:reviewer new",
+                        "pnpm run test:prove:reviewer new --at v0.1.0"):
             self.assertAllowed("code-reviewer", "Bash", command=command)
         for command in ("echo x > src/a.ts", "sed -i s/a/b/ src/a.ts", "tee src/a.ts",
                         "git diff --output=src/a.ts", "git log -p --output src/a.ts",
@@ -320,6 +321,14 @@ class GuardTest(ProjectTest):
                       f"close --root {other} --record {own} a1", f"-- close --record {other} a1",
                       "close a1", "close --record"):
             self.assertRefused("code-reviewer", "Bash", command=f"{run} {given}")
+
+    def test_a_reviewer_runs_the_kits_checks_and_no_other_role_does(self):
+        for name in ("check_levels.py", "check_tests.py", "check_project.py"):
+            self.write(f".bioeksen-sds/project-kit/tools/{name}", "x")
+            command = f"python3 .bioeksen-sds/project-kit/tools/{name} --range main..HEAD"
+            self.assertAllowed("code-reviewer", "Bash", command=command)
+            for agent in ("developer", "tester"):
+                self.assertRefused(agent, "Bash", command=command)
 
     def test_a_role_that_does_not_see_every_file_reads_nothing_through_git(self):
         config = json.loads((self.root / ".claude/roles/roles.json").read_text(encoding="utf-8"))
@@ -421,6 +430,57 @@ class ProveTest(ProjectTest):
         self.assertEqual(self.prove("remove", str(copy))[0], 0)
         self.assertTrue((self.root / ".bioeksen-sds/project-kit/x.py").is_file())
 
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", *args],
+                       cwd=self.root, check=True, capture_output=True)
+
+    def test_a_copy_of_an_older_version(self):
+        self.write("src/old.ts", "gone later")
+        self.write("src/a.ts", "as released")
+        self.write("apps/x/.bioeksen/software-id", "x")
+        self.write("apps/x/tests/b.test.ts", "Expected: 41")
+        (self.root / "src/link.ts").symlink_to("../tests/a.test.ts")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "feat: x")
+        self.git("tag", "v0.1.0")
+        shutil.rmtree(self.root / "apps")
+        (self.root / "src/old.ts").unlink()
+        self.write("src/a.ts", "x")
+        self.write("src/new.ts", "x")
+        self.write(".bioeksen-sds/project-kit/x.py", "x")
+        config = self.configure()
+        config["roles"]["reviewer"]["hidden"] = ["tests/**", "docs/**"]
+        self.configure(roles=config["roles"])
+        copy = self.new("--at", "v0.1.0", role="reviewer")
+        self.assertEqual((copy / "src/a.ts").read_text(encoding="utf-8"), "as released")
+        self.assertTrue((copy / "src/old.ts").is_file())
+        self.assertFalse((copy / "src/new.ts").exists())
+        self.assertTrue((copy / "node_modules/x/index.js").is_file())
+        self.assertTrue((copy / ".bioeksen-sds/project-kit/x.py").is_file())
+        # What the role may not see is today's to say, and not the old version's.
+        for hidden in ("tests/a.test.ts", "apps/x/tests/b.test.ts", "docs/specs/README.md",
+                       "src/link.ts", ".git"):
+            self.assertFalse((copy / hidden).exists(), hidden)
+        self.assertEqual((copy / ".claude/roles/roles.json").read_bytes(),
+                         (self.root / ".claude/roles/roles.json").read_bytes())
+        self.assertEqual(self.prove("run", str(copy), role="reviewer")[0], 1)
+        self.assertEqual((self.root / "src/a.ts").read_text(encoding="utf-8"), "x")
+        config["roles"]["reviewer"]["hidden"] = []
+        self.configure(roles=config["roles"])
+        self.assertTrue((self.new("--at", "v0.1.0", role="reviewer") / "tests/a.test.ts").is_file())
+        # An older version may keep the acceptance tests where today's paths do not look.
+        status, out = self.prove("new", "--at", "v0.1.0")
+        self.assertEqual(status, 2, out)
+        self.assertNotIn("sds-prove-", out)
+
+    def test_a_version_that_does_not_exist_makes_no_copy(self):
+        for given in ("v9.9.9", "--output=x", ""):
+            before = set(Path(tempfile.gettempdir()).glob("sds-prove-*"))
+            status, out = self.prove("new", f"--at={given}", role="reviewer")
+            self.assertEqual(status, 2, out)
+            self.assertIn("NOT RUN", out)
+            self.assertEqual(set(Path(tempfile.gettempdir()).glob("sds-prove-*")), before)
+
     def test_the_program_is_started_in_the_copy(self):
         self.write("src/app.py", "import pathlib, sys\nprint(pathlib.Path('src/a.ts').read_text(),"
                                  " sys.argv[1:])\nsys.exit(3)\n")
@@ -444,6 +504,7 @@ class ProveTest(ProjectTest):
         other = self.new(role="reviewer") / "tests/a.test.ts"
         for given in (str(hidden), f"-i{hidden}", f"-vi{hidden}", f"--file={hidden}",
                       os.path.relpath(hidden, copy), f"-vi{os.path.relpath(hidden, copy)}",
+                      "-inode_modules/x/../../tests/a.test.ts",
                       str(other), f"-i{other}", f"../{other.parents[1].name}/tests/a.test.ts"):
             status, out = self.prove("start", str(copy), "app", given)
             self.assertEqual(status, 2, out)
@@ -731,6 +792,21 @@ class ResultsTest(ProjectTest):
         status, out = self.results("--view", "developer", "--grep", "WID-1.AC1")
         self.assertEqual(status, 1, out)
         self.assertIn("FAIL unit: its runner failed", out)
+
+    def test_a_runner_that_failed_with_no_test_is_said(self):
+        self.tier("<testsuites></testsuites>", 1)
+        config = self.configure()
+        full = self.jest("tests/a.test.ts", ("WID-1.AC1: a", "passed", ""))
+        self.write("full.py", f"import pathlib\npathlib.Path('f.out').write_text({full!r})\n")
+        config["tiers"]["full"] = {"command": [sys.executable, "full.py"], "report": "f.out",
+                                   "filter": "-t"}
+        self.configure(tiers=config["tiers"])
+        status, out = self.results("--view", "tester")
+        self.assertEqual(status, 0, out)  # an empty tier fails nothing alone
+        self.assertIn("NO TEST unit: its runner failed too", out)
+        # Under a filter a runner may fail because no test of the tier matched.
+        out = self.results("--view", "tester", "--grep", "WID-1.AC1")[1]
+        self.assertNotIn("failed too", out)
 
     def test_a_failure_left_out_is_counted(self):
         self.tier(self.jest("tests/a.test.ts", ("WID-1.AC10: a", "failed", "x"),

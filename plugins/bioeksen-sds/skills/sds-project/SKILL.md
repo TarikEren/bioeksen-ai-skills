@@ -1,6 +1,6 @@
 ---
 name: sds-project
-description: BioEksen project facts, services, document layout and comment limits. Use at the start of work in a BioEksen project, before the first change, to read the choices recorded under .bioeksen/ — the git provider, the identity provider and the test order — and the services the project relies on, such as a log aggregator, an email service or a shared database, and to ask the user for any that are missing; when work first needs a service nobody has determined; when the user changes a fact or a service; when creating, finding or moving a project's documents — its specification, questions, stage plan, review record or release notes — to learn where each goes; and when writing or reviewing code comments, which are limited to 5 lines a block and 30 words a line.
+description: BioEksen project facts, services, document layout, risk levels and comment limits. Use at the start of work in a BioEksen project, before the first change, to read the choices recorded under .bioeksen/ — the git provider, the identity provider and the test order — and the services the project relies on, such as a log aggregator, an email service or a shared database, and to ask the user for any that are missing; when work first needs a service nobody has determined; when the user changes a fact or a service; before the first edit of any change, to settle whether it is small, normal or high-risk, which decides how much process it gets; when creating, finding or moving a project's documents — its specification, questions, stage plan, review record or release notes — to learn where each goes; and when writing or reviewing code comments, which are limited to 5 lines a block and 30 words a line.
 ---
 
 # Project facts
@@ -44,7 +44,8 @@ monorepo the root's facts hold for every unit, and a unit MAY record its own
 recorded at its root only.
 
 `.bioeksen/test-paths`, the kit's list of test paths, is not a choice and is
-never asked; the project kit's README describes it.
+never asked; the project kit's README describes it. Neither is
+`.bioeksen/high-risk-paths`, which **The risk level** describes.
 
 ## Services
 
@@ -135,6 +136,89 @@ changes one to suit itself. Rewrite the file, then do what the change needs:
 | `identity-provider` | Change the authentication values, per `sds-auth/SKILL.md`. Records keep the `user=` values they were written with |
 | A service | Set or remove its configuration, and start or stop using it, per the skill that reads it; `log-aggregator`'s is `sds-logging/SKILL.md` |
 | `test-order` | Nothing to set up. Work under way finishes in the order it began in; the next unit of work follows the new one |
+
+## The risk level
+
+A one-line fix and a change to who may approve an order do not need the same
+process. One process for both is either too heavy, and gets skipped, or too light
+for the change that does the damage. So every change has a level, settled before
+its first edit, and the level decides its steps:
+
+| Level | A change has it when |
+|-------|----------------------|
+| `small` | Every point under *Small* holds, and none under *High-risk* |
+| `normal` | It is neither of the others |
+| `high` | Any point under *High-risk* holds, whatever its size |
+
+A **change** is what reaches the main branch together, such as a pull request. It
+has one level, the highest any part of it needs. A stage is the exception: each
+of its tasks has a level, `normal` or `high`, in the stage plan.
+
+**High-risk.** It changes any of these:
+
+- who may do what: sign-in, sessions, permissions, credentials, secrets,
+  cryptography, a test seam;
+- data already stored: a migration that drops, narrows, rewrites or locks it, a
+  backfill, a deletion, a file format that existing files must survive, or a rule
+  made stricter that data stored under the old one may break, such as a lower
+  limit or a form no longer accepted, even where it is one number;
+- money, personal data, or a record that a law or an audit relies on;
+- a contract others depend on, in a way that breaks them, per **Breaking changes**
+  in `sds-commit/references/release-notes.md`;
+- what builds, deploys or publishes the project, or what checks it;
+- anything whose effect cannot be taken back, such as a message sent to people
+  or a machine that moves.
+
+**Small.** All of these hold:
+
+- No decision, build item, acceptance criterion or contract changes. The
+  specification already says what the code will do after the change, or no
+  behaviour changes, or only a value or a text that no rule states and no
+  stored data is held to.
+- No acceptance test changes, and no dependency is added.
+- A bug's cause is known, and a test reproduces it.
+- It has at most **50 changed lines**, added and removed together, outside
+  tests, prose, lockfiles and generated files. The number is a judgement: about
+  what one person reads closely in one sitting. A project MAY set a lower one.
+
+| Step | `small` | `normal` | `high` |
+|------|---------|----------|--------|
+| Specification | Unchanged | Per `sds-planning/SKILL.md` | As normal |
+| Plan | None | The stage plan | Also its **Risk** part, which the user agrees to before any code, and again once the way back was tried |
+| Who writes | One author, the test and the code | A tester and a developer, each blind to the other | As normal |
+| Tests | The author's own, per **A small change** in `sds-testing/SKILL.md` | Acceptance tests and the developer's own | As normal |
+| Review | One reading by someone who did not write it, with no record | The full review, recorded | Also **A high-risk change** in `sds-reviewing/SKILL.md` |
+| Before it reaches main | The checks pass | The stage's exit | Also the user's approval |
+
+- **A level changes the steps, never the rules.** At every level, behaviour that
+  changes has a test seen failing, error codes come from the registry, and every
+  commit has its `Change-Id`.
+- **Whoever starts the work settles the level**, and says which it is and why in
+  one line before the first edit. In doubt between two, take the higher.
+- **The user MAY raise a level.** A lower one than this section gives is a
+  decision of the user's, recorded per **Decisions** in `sds-planning/SKILL.md`
+  with its reason, before the change starts.
+- **A change that outgrows its level moves up**, the whole of it: the steps it
+  skipped are done for what is already written too. It is never split to stay
+  small, which is why the limit counts all its commits.
+- **A run nobody attends**, such as an AI task in CI, cannot ask. It never starts
+  a high-risk change, or goes on with one that turned out to be: it reports the
+  level and why, and stops.
+- **Each commit names its level** in a `Risk-Level:` trailer, per
+  `sds-commit/SKILL.md`. The project kit's level check fails a change marked small
+  that is a feature or breaking, exceeds the limit, touches the specification or a
+  high-risk path, or changes as configuration a number of three or more digits
+  that the specification states. The other points are the review's to check.
+
+`.bioeksen/high-risk-paths`, at the repository's root, lists the project's high-risk
+paths, one glob a line, `#` for a comment. They add to those the check knows:
+migrations, folders named `auth` or `(auth)`, `auth.ts` and `proxy.ts`, the CI definition, `.bioeksen/`, `.claude/` and
+`.githooks/`. A change to one is never small, and the check points it out to the
+review when it does not say it is high-risk, as it does a breaking change. No check can tell which code reads and
+writes stored data, because it has no usual place. So propose its path to the user in
+the change that first stores something, and a line whenever you meet other code
+that belongs there, such as the module that takes payments. Without the file, the
+check says so on every small change.
 
 ## Documents
 
@@ -227,6 +311,8 @@ SQL, CSS and markup, and skips strings.
   depended on it.
 - A fact or a service changed only on the user's word, with what the change
   needs done.
+- The change's level was settled before the first edit, and still fits what it
+  became.
 - Every document you wrote is where **Documents** puts it, or where the
   project's own conventions do, and in one place only.
 - The comment checker passes on every file you changed.

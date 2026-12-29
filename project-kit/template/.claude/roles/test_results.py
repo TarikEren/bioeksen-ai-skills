@@ -327,6 +327,7 @@ def main() -> int:
             not_run.append(name)
             continue
         failed = any(outcome.status == "FAIL" for outcome in outcomes)
+        found_none = not outcomes
         if status and outcomes and not failed:  # with no test at all, a runner may fail for that
             broken.append(name)
         was_ignored = False
@@ -344,7 +345,9 @@ def main() -> int:
         if name in broken:
             print(f"FAIL {name}: its runner failed, though no test did")
         if not outcomes:
-            print(f"NO TEST {name}")
+            print(f"NO TEST {name}" + (": its runner failed too. That is usual for an empty tier, and "
+                                       "otherwise it broke before its first test"
+                                       if status and found_none and not args.grep else ""))
             continue
         if was_ignored:
             print(f"NOT FILTERED {name}: its runner ran tests the pattern does not match. Its "

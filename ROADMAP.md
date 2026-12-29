@@ -56,6 +56,9 @@ skill it names: treat landing it as an API change, per `CLAUDE.md`, and run
 | 2026-11-17 | bio-softop is dropped: no employee directory, id registry or id-issuing service. Roles come from the identity provider's tokens, the project's own CI verifies a release tag, and the user supplies each software id |
 | 2026-11-17 | The log aggregator API is dropped, with its error groups, audit chain, codes check and `Fixes-Log` trailer. A project determines whether it has an aggregator and learns it from the user; records reach it collected from stdout or pushed. Retention moves to `log-record.md`, and the audit outbox keeps every `AUDIT` record forever |
 | 2026-11-17 | A database MAY be shared by several apps, each owning one schema and reading only the shared schemas it names; whether it is shared is the project's `database` service. Worktrees then keep apart by database name |
+| 2026-12-29 | Another principal's record is answered as one that does not exist, 404 `RES-4200`, unless the caller may know it exists. Landed in `e14af02` |
+| 2026-12-29 | Every change has a risk level, `small`, `normal` or `high`, which decides its steps. Landed in `f836741` and `49d6ce4` |
+| 2026-12-29 | The repository stays under its owner's account. Item 12 |
 
 ## Order of work
 
@@ -72,11 +75,11 @@ skill it names: treat landing it as an API change, per `CLAUDE.md`, and run
 | 9 | Promoting `request` to a record field | a real need | — | deferred deliberately |
 | ~~10~~ | ~~Reference-link and restatement checks~~ | — | — | **done** |
 | ~~11~~ | ~~Software id registry service~~ | — | — | **dropped** |
-| 12 | Move the repository to the company organisation | a decision on visibility | the install path in the kit | a transfer and one commit |
+| ~~12~~ | ~~Move the repository to the company organisation~~ | — | — | **not planned** |
+| 13 | Release 1.0.0 | a real service using 0.12.0 | — | a trial and a release |
 
-Items 1 to 8, 10 and 11 are settled. What remains is item 9, deferred on
-purpose, and item 12, which is an administrative step rather than a
-specification change.
+Items 1 to 8 and 10 to 12 are settled. What remains is item 9, deferred on
+purpose, and item 13, the first stable release.
 
 ---
 
@@ -399,22 +402,28 @@ it is the check.
 
 ---
 
-## 12. Move the repository to the company organisation
+## 12. Move the repository to the company organisation — not planned
 
-The repository lives under a personal GitHub account, publicly readable under
-a proprietary licence, and every generated project will reference it through
-`project-kit/template/`. A contract every service depends on should be owned
-by the company, and whether its internals — the auth design, the endpoint
-list — should be public is a decision nobody has taken.
+Decided on 2026-12-29: the repository stays under its owner's account, so the
+install path, the template's `settings.json` and `KIT_REPOSITORY` in both CI files
+stay as they are. If that changes, those are what a move edits, in one commit,
+and a private repository needs `BIOEKSEN_SDS_READ_TOKEN` in CI, per
+`project-kit/README.md`.
 
-### Work
+---
 
-| # | Step | Detail |
-|---|------|--------|
-| 12.1 | Transfer | Move it to the company organisation. GitHub redirects the old path, so nothing breaks on the day |
-| 12.2 | Decide visibility | If private, developers need `gh auth login` and `gh auth setup-git`, per `project-kit/README.md`. CI then needs `BIOEKSEN_SDS_READ_TOKEN`, a read-only token, to check the kit out, per `sds-ci` |
-| 12.3 | One commit | Point `README.md`'s install commands, the `repo` in the template's `settings.json`, and `KIT_REPOSITORY` in both providers' CI files, at the new path |
-| 12.4 | Workflows | If it moves to the company's GitLab, this repository's own `.github/workflows/invariants.yml` becomes a `.gitlab-ci.yml`, per `sds-ci/references/gitlab.md` |
+## 13. Release 1.0.0
+
+`1.0.0` declares an interface others may depend on, per **Before 1.0.0** in
+`sds-commit/references/release-notes.md`, so it waits until the rules have held in
+a real service.
+
+| # | Step | Done when |
+|---|------|-----------|
+| 13.1 | Release 0.12.0 | Its tag is pushed |
+| 13.2 | Use it in a real service | One release of that service went through every step, and needed no breaking change here |
+| 13.3 | Try sign-in against a real Entra ID tenant, per item 2's spike | The claims **Principal type** needs are in a real person's token and a real app's, and `aud` is the app's client id |
+| 13.4 | The full check | Done per `sds-reviewing/references/diff-reviews.md`, before the release note is written |
 
 ---
 

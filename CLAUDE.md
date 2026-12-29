@@ -86,6 +86,7 @@ one is normative and the other says so:
 | A project's facts and services: the files under `.bioeksen/`, their values and fields, and when they are asked | `sds-project/SKILL.md` — the software id's format and allocation stay in `sds-logging/references/log-record.md` |
 | Where a project's documents go | `sds-project/SKILL.md`, its **Documents** table — every other skill names a document and refers there, and says only what it holds. `set_up_docs.py` beside it holds the same paths, and its unit tests compare the two |
 | The comment limits: 5 lines a block, 30 words a line | `sds-project/SKILL.md`, its **Comments** section |
+| The risk levels, what makes a change small or high-risk, and the steps of each | `sds-project/SKILL.md`, its **The risk level** section — `sds-testing/SKILL.md` and `sds-reviewing/SKILL.md` say how their own step is done at each level, and `sds-commit/SKILL.md` defines only the trailer |
 | Configuration: one module, validation before ready, declared values, secrets | `sds-config/SKILL.md` — the variable names are fixed where their values are defined: `LOG_LEVEL` and the transport's in `sds-logging/SKILL.md`, the authentication values' in `sds-auth/references/credentials.md`; and `sds-logging/references/log-record.md` keeps the software id out of configuration |
 | Contract test cases | `sds-testing/references/contract-tests.md` — each case restates one assertion; its code, status or field stays normative in the source the case names |
 | Release units: attribution, trailers and a unit's release range | `sds-commit/references/release-notes.md`, its **Release units** section — `mint_change_id.py` implements attribution for the staged change, the kit's `units.py` applies the same code to commits already made, and `SKILL.md` restates the trailers and the scope of a breaking commit |
@@ -153,8 +154,8 @@ in CI on every push and pull request, and locally when you run it.
     `project-kit/ci/gitlab/.gitlab-ci.yml`, whose `KIT_REPOSITORY` is the
     repository the settings name. The template itself carries no CI file of
     any provider, and the plugin is enabled. Each provider's CI file runs every
-    check of the kit: `commit_msg.py`, `check_tests.py`, `check_project.py` and
-    `check_release_note.py`. A release bumps every pin in the
+    check of the kit: `commit_msg.py`, `check_tests.py`, `check_levels.py`,
+    `check_project.py` and `check_release_note.py`. A release bumps every pin in the
     same commit as the plugin version.
 11. The contract test catalogue can be trusted as a test plan. Every error code
     named anywhere under `sds-testing/` is in the registry; every code in the
@@ -179,6 +180,11 @@ in CI on every push and pull request, and locally when you run it.
     skill, code examples and scripts included, names `docs/` or a location in
     `sds-project/SKILL.md`'s **Documents** table. A location stated twice sends
     the same document to two places the day one copy changes.
+15. The risk levels are listed once, in the first table of **The risk level** in
+    `sds-project/SKILL.md`, and `RISK_LEVELS` in the kit's commit message tool
+    holds exactly those values, in that order. The limit of a small change there
+    is `SMALL_LINES` in `check_levels.py`. A limit the text and the check state
+    differently fails a change that followed the rule.
 
 Every `SKILL.md` must also open with frontmatter whose `name` is its
 directory's and whose `description` is not empty — the description is what

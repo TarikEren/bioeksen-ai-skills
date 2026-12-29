@@ -31,6 +31,10 @@ missing or empty, ask for the id.
   the missing behaviour and passing after it. A `feat` or `fix`
   commit that adds to no test names its exemption in a `Test-Exempt:` trailer,
   and only an exemption that skill lists counts.
+- Before the first edit, settle whether the change is small, normal or high-risk,
+  per **The risk level** in the `sds-project` skill, and say which and why in one
+  line. A small fix skips most of the process. A high-risk one waits for the
+  user's agreement before any code. Commits of either carry a `Risk-Level:` trailer.
 - A developer or tester agent sees only its own side: `.claude/roles/` refuses
   it the other's files, any write outside its own folders, and other commands.
   A reviewer agent reads both sides, and writes only its own review record and
@@ -66,6 +70,10 @@ Then:
   names an exemption that covers everything it changes. Deleting a test, or adding one that is skipped or asserts
   nothing, does not count. What counts as a test is listed in `.bioeksen/test-paths`
   when the project declares it, and is a built-in list otherwise.
+- `python .bioeksen-sds/project-kit/tools/check_levels.py --range origin/main..HEAD`
+  checks that a change marked `Risk-Level: small` is small, and points out a
+  high-risk path in one not marked high-risk. The project adds its own paths in
+  `.bioeksen/high-risk-paths`.
 - `python .bioeksen-sds/project-kit/tools/check_project.py --range origin/main..HEAD`
   scans this branch's changed tests for ones that prove nothing, and checks the
   specification and the criteria the tests cite.

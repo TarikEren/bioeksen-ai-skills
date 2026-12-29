@@ -83,6 +83,29 @@ class PlaceholderTest(unittest.TestCase):
         self.assertTrue(any("placeholder" in p for p in problems))
 
 
+class RiskLevelTest(unittest.TestCase):
+    def problems(self, trailers: str, *body: str) -> list[str]:
+        return check(message("fix(api): correct x", *body, trailers), SOFTWARE_ID)
+
+    def test_each_level_conforms_beside_another_trailer(self):
+        for level in ("small", "normal", "high"):
+            self.assertEqual(self.problems(f"{CHANGE_ID}\nRisk-Level: {level}\n"
+                                           "Test-Exempt: config"), [], level)
+
+    def test_an_unknown_level_is_a_problem(self):
+        problems = self.problems(CHANGE_ID + "\nRisk-Level: tiny")
+        self.assertTrue(any("Risk-Level" in p and "'tiny'" in p for p in problems), problems)
+
+    def test_two_levels_are_a_problem(self):
+        problems = self.problems(CHANGE_ID + "\nRisk-Level: small\nRisk-Level: high")
+        self.assertTrue(any("2 Risk-Level" in p for p in problems), problems)
+
+    def test_a_level_outside_the_final_paragraph_is_a_problem(self):
+        problems = self.problems(CHANGE_ID, "Risk-Level: small")
+        self.assertTrue(any("Risk-Level" in p and "final paragraph" in p for p in problems),
+                        problems)
+
+
 class TestExemptTest(unittest.TestCase):
     def problems(self, subject: str, trailers: str, *body: str) -> list[str]:
         return check(message(subject, *body, trailers), SOFTWARE_ID)

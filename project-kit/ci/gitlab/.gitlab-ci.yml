@@ -2,7 +2,7 @@
 # KIT_REF moves with that pin, in the same ops commit, per sds-ci.
 variables:
   KIT_REPOSITORY: TarikEren/bioeksen-ai-skills
-  KIT_REF: v0.11.0
+  KIT_REF: v0.12.0
   # The commit and release note checks read history, not just the tip.
   GIT_DEPTH: "0"
 
@@ -30,6 +30,7 @@ conventions:
         git fetch --quiet origin "+refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/origin/$CI_DEFAULT_BRANCH"
         python3 .bioeksen-sds/project-kit/tools/commit_msg.py --range "$RANGE"
         python3 .bioeksen-sds/project-kit/tools/check_tests.py --range "$RANGE" --main "origin/$CI_DEFAULT_BRANCH"
+        python3 .bioeksen-sds/project-kit/tools/check_levels.py --range "$RANGE"
         python3 .bioeksen-sds/project-kit/tools/check_project.py --range "$RANGE"
       fi
     - |

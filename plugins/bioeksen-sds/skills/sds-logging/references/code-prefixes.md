@@ -56,7 +56,7 @@ entries under that one code. See the rule in `error-codes.md`.
 | 6 | Identity provider could not be reached to verify | `AUTH-5500` |
 | 7 | Request's `Origin` is not one the endpoint accepts | `PERM-4153` |
 | 8 | Authenticated; endpoint requires operator, caller is not | `PERM-4151` |
-| 9 | Authenticated; target belongs to another principal | `PERM-4152` |
+| 9 | Authenticated; target belongs to another principal, and the caller may know it exists | `PERM-4152` |
 | 10 | Authenticated; not permitted for any other reason | `PERM-4150` |
 | 11 | Path exists; the method is not one it serves | `RES-4500` |
 | 12 | Request body larger than the endpoint accepts | `VAL-4550` |
@@ -69,7 +69,7 @@ entries under that one code. See the rule in `error-codes.md`.
 | 19 | `page` below 1, or `limit` outside 1 to its maximum | `VAL-4005` |
 | 20 | Field or query parameter parses; value invalid for its type, format or range, or names a related record that does not exist | `VAL-4006` |
 | 21 | Body carries a field the endpoint does not define | `VAL-4007` |
-| 22 | Resource the request addresses does not exist | `RES-4200` |
+| 22 | Resource the request addresses does not exist, or belongs to another principal and the caller may not know it exists | `RES-4200` |
 | 23 | Resource being created, or a unique key a write sets, already exists | `RES-4300` |
 | 24 | Resource changed under a concurrent write | `RES-4301` |
 | 25 | Resource exists; its current state does not allow the operation | `RES-4302` |
@@ -94,7 +94,7 @@ entries under that one code. See the rule in `error-codes.md`.
 | 44 | App not yet ready to serve | `SYS-5500` |
 | 45 | Anything else | `SYS-5000` |
 
-The order is deliberate at four points.
+The order is deliberate at five points.
 
 Rate limiting is evaluated first, so a caller past its allowance receives
 `RATE-4400` rather than a repetition of the failure it is retrying — otherwise
@@ -109,6 +109,22 @@ The origin is then evaluated before the checks that depend on who the caller
 is, so a request sent from a site the endpoint does not accept is refused for
 that alone, and that site learns nothing about what the endpoint requires of a
 caller.
+
+A target that belongs to another principal is answered as one that does not
+exist, step 22, unless the caller may already know it exists: another user's
+order is not found, while a page of a shared document that only its owner may
+edit is step 9. A 403 would confirm the identifier to anyone who guesses one,
+and two answers for "not there" and "not yours" let a caller count another
+user's records. The request passes the same validation, in the same order, as one
+for a target nobody has, so its answers never differ. When in doubt, the caller
+may not know.
+
+The response says nothing of the difference, and the log SHOULD. A lookup by
+identifier and owner misses alike in both cases, so after a miss, and with the
+response already decided, the app asks once more whether the identifier exists,
+and reads nothing else of the record. When it does, the record carries the
+response's code, the type `SECURITY` and `owner=other` in its tail, so operators
+can still find someone trying identifiers, for as long as other refusals are kept.
 
 Method, size and media type are then evaluated before the body is parsed,
 because a body the endpoint will not read cannot be validated — and still
@@ -146,8 +162,9 @@ A foreign key is a field's value, not the resource the request addresses.
 `POST /api/v1/widgets` naming a `siteId` no site has addresses a collection
 that exists, so a 404 would tell the caller the endpoint is missing. The field
 is what is wrong: step 20 holds, before step 22 is reached, and `details` names
-the field. A referenced record that exists but belongs to another principal is
-step 9, `PERM-4152`, earlier still.
+the field. A referenced record that belongs to another principal is answered the
+same way, as one that does not exist, unless the caller may know it exists: then
+it is step 9, `PERM-4152`, earlier still.
 
 A check or not-null violation reaching the database means the app wrote a
 value its own validation should have refused with `VAL-4001` or `VAL-4006`.
@@ -203,6 +220,7 @@ MAY use a different figure and MUST record that it has.
 |------|------|
 | Any `AUTH-` or `PERM-` code | `SECURITY` |
 | Any `JOB-` code | `JOB` |
+| `RES-4200` or `VAL-4006` for a record known to belong to another principal | `SECURITY` |
 | Every other code | `APP` |
 
 **Message prose**

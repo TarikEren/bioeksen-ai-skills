@@ -348,8 +348,8 @@ outside the scale, so Avatar and Badge stay round.
   `LayoutProps<"/route">`, which need no import.
 - **Validate URL input.** Every `[param]` folder and every query string is user
   input. Narrow `searchParams` values (`typeof q === "string"`). An id that does
-  not parse, or a record that does not exist, calls `notFound()` rather than
-  throwing into the error boundary.
+  not parse, or a record that does not exist or that the user may not know
+  exists, calls `notFound()` rather than throwing into the error boundary.
 - **Report what reaches an error boundary.** `error.tsx` and
   `global-error.tsx` hand the error to `@bioeksen/sdk`'s browser error
   reporter, which sends it to `POST /api/client-errors` with the route

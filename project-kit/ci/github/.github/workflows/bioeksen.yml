@@ -13,7 +13,7 @@ permissions:
 
 env:
   KIT_REPOSITORY: TarikEren/bioeksen-ai-skills
-  KIT_REF: v0.11.0
+  KIT_REF: v0.12.0
 
 jobs:
   conventions:
@@ -47,6 +47,10 @@ jobs:
       - name: Check that each feat and fix commit changes a test
         if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && env.FIRST_PUSH == 'false')
         run: python3 .bioeksen-sds/project-kit/tools/check_tests.py --range "$BASE..$HEAD" --main "$MAIN"
+
+      - name: Check that each change marked small is small
+        if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && env.FIRST_PUSH == 'false')
+        run: python3 .bioeksen-sds/project-kit/tools/check_levels.py --range "$BASE..$HEAD"
 
       - name: Scan the changed tests, and check the specification
         if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && env.FIRST_PUSH == 'false')

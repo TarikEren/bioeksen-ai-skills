@@ -9,11 +9,20 @@ in sds-commit/references/release-notes.md, used both ways.
 """
 from __future__ import annotations
 
+import argparse
 import subprocess
 from pathlib import Path
 
 from change_id import ID_FILE, Attribution, attribute, needed_files, parse_id, software_id
 from change_id import unit_dirs
+
+
+def not_an_option(value: str) -> str:
+    """A revision an argument gives. One that starts with a dash is git's own option,
+    and --output would write a file."""
+    if value.startswith("-"):
+        raise argparse.ArgumentTypeError("name a revision, and no option")
+    return value
 
 
 def git(root: Path, *args: str) -> str:

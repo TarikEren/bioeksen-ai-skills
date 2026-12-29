@@ -298,7 +298,7 @@ a missing one is `CFG-5000` at startup, a present but unusable one is
 | Issuer | `AUTH_ISSUER` | Every app | The exact `iss` string to compare against |
 | JWKS URI | `AUTH_JWKS_URI` | Every app | Where signing keys are fetched |
 | JWKS cache max age | `AUTH_JWKS_MAX_AGE_SECONDS` | Every app | How long keys are held before an unconditional refresh |
-| Audience | `AUTH_AUDIENCE` | Every app | This app's identifier at the provider — the value `aud` must equal |
+| Audience | `AUTH_AUDIENCE` | Every app | This app's identifier at the provider — the value `aud` must equal, per the provider's reference |
 | Client id | `AUTH_CLIENT_ID` | Every app | This app's own identity, used when it calls another app |
 | Client credential | `AUTH_CLIENT_CERTIFICATE_PATH`, or `AUTH_CLIENT_SECRET` | Every app | The certificate or secret backing that identity |
 | Operator scope | `AUTH_OPERATOR_SCOPE` | Every app | The scope marking a delegated token as an operator's |

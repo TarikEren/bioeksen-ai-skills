@@ -112,7 +112,9 @@ it logs and what it calls.
 | Origin before role | A non-operator's request from another site | An operator endpoint that accepts only its app's own origin is called | 403 `PERM-4153`, not `PERM-4151` | `sds-logging/references/code-prefixes.md` |
 | App at an operator endpoint | A valid app credential | An operator endpoint is called | 403 `PERM-4151` | `sds-auth/SKILL.md` |
 | Person without the role | A delegated token with the operator scope and no `operator` role | An operator endpoint is called | 403 `PERM-4151` | `sds-auth/references/credentials.md` |
-| Another principal's resource | A resource that belongs to another principal | A principal that may call the endpoint asks for it | 403 `PERM-4152` | `sds-auth/SKILL.md` |
+| Another principal's resource | A resource that belongs to another principal, which the caller may not know exists | A principal that may call the endpoint asks for it, then for an id no resource has | Both answers are 404 `RES-4200`, and nothing in them differs but the request's identifier | `sds-logging/references/code-prefixes.md` |
+| Another principal's, known to the caller | A resource the caller may see and only its owner may change | The caller changes it | 403 `PERM-4152` | `sds-logging/references/code-prefixes.md` |
+| Dangling to another's | A body field naming a record that belongs to another principal, which the caller may not know exists | It is submitted | 400 `VAL-4006`, as for a record that does not exist | `sds-logging/references/code-prefixes.md` |
 | Missing role | An app credential without the role the endpoint requires | The endpoint is called | 403 `PERM-4150` | `sds-auth/references/credentials.md` |
 | Employee without the company role | An employee's token without the company role an endpoint of the app requires | The endpoint is called | 403 `PERM-4150` | `sds-auth/references/credentials.md` |
 | App at an employee endpoint | A valid app credential | An endpoint that requires an employee is called | 403 `PERM-4150` | `sds-auth/references/credentials.md` |
