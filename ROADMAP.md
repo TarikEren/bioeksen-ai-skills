@@ -422,7 +422,7 @@ a real service.
 |---|------|-----------|
 | 13.1 | Release 0.12.0 | Its tag is pushed |
 | 13.2 | Use it in a real service | One release of that service went through every step, and needed no breaking change here |
-| 13.3 | Try sign-in against a real Entra ID tenant, per item 2's spike | The claims **Principal type** needs are in a real person's token and a real app's |
+| 13.3 | Try sign-in against a real Entra ID tenant, per item 2's spike | The claims **Principal type** needs are in a real person's token and a real app's, and `aud` is the app's client id |
 | 13.4 | The full check | Done per `sds-reviewing/references/diff-reviews.md`, before the release note is written |
 
 ---
