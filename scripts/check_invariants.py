@@ -41,8 +41,10 @@ TESTING_SKILL = TESTING / "SKILL.md"
 CONTRACT_TESTS = TESTING / "references" / "contract-tests.md"
 PROJECT_SKILL = SKILLS / "sds-project" / "SKILL.md"
 COMMIT_MSG = ROOT / "project-kit" / "tools" / "commit_msg.py"
+CHECK_LEVELS = ROOT / "project-kit" / "tools" / "check_levels.py"
 # The kit's checks every provider's CI file runs: a check no pipeline runs is a suggestion.
-CI_TOOLS = ("commit_msg.py", "check_tests.py", "check_project.py", "check_release_note.py")
+CI_TOOLS = ("commit_msg.py", "check_tests.py", "check_levels.py", "check_project.py",
+            "check_release_note.py")
 TEMPLATE = ROOT / "project-kit" / "template"
 TEMPLATE_SETTINGS = TEMPLATE / ".claude" / "settings.json"
 # The CI file a project copies for its git provider, per sds-ci and sds-project,
@@ -418,6 +420,23 @@ def main() -> int:
         fail("invariant 11", f"sds-testing lists the exemptions {listed}, "
                              f"commit_msg.py accepts {coded}")
 
+    # 15. The risk levels are listed once, in sds-project, and the tool that
+    # validates the Risk-Level trailer holds the same tuple. The limit on a small
+    # change is stated there too, and enforced by another tool.
+    risk = section(read(PROJECT_SKILL), "The risk level")
+    levels = [ticked(cells(row)[0])[0] for row in risk.splitlines() if row.startswith("| `")]
+    assignment = re.search(r"^RISK_LEVELS\s*=\s*(\(.*?\))\s*$", read(COMMIT_MSG), re.M | re.S)
+    coded = list(ast.literal_eval(assignment.group(1))) if assignment else None
+    if not levels or levels != coded:
+        fail("invariant 15", f"sds-project lists the risk levels {levels}, "
+                             f"commit_msg.py accepts {coded}")
+    stated = re.findall(r"at most \*\*(\d+) changed lines\*\*", risk)
+    limit = re.search(r"^SMALL_LINES\s*=\s*(\d+)", read(CHECK_LEVELS), re.M) \
+        if CHECK_LEVELS.is_file() else None
+    if len(stated) != 1 or not limit or stated[0] != limit.group(1):
+        fail("invariant 15", f"sds-project limits a small change to {stated} changed lines, "
+                             f"check_levels.py to {limit.group(1) if limit else None}")
+
     # 12. README's Skills table is the one list of the skills a reader sees:
     # it names every skill directory, and nothing else.
     skill_dirs = {s.parent.name for s in SKILLS.glob("*/SKILL.md")}
@@ -533,6 +552,8 @@ def main() -> int:
     print(f"OK - README.md's Skills table lists exactly the {len(skill_dirs)} skills")
     print(f"OK - sds-auth lists the {len(defined)} endpoints the schemas define, each with "
           "the principal its schema requires")
+    print(f"OK - the {len(levels)} risk levels and the limit of a small change agree between "
+          "sds-project and the kit")
     print(f"OK - only sds-project says where the {len(places)} kinds of document go")
     print("OK - every skill's frontmatter names its directory and has a description")
     return 0

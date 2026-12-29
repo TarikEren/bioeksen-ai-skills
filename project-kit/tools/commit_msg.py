@@ -19,6 +19,8 @@ none, then checks the result. It checks:
     no such footer without the !
   - at most one Test-Exempt trailer, only on a feat or fix commit, in the
     final paragraph, naming one of the exemptions sds-testing lists
+  - at most one Risk-Level trailer, in the final paragraph, naming one of the
+    levels sds-project lists
   - no <software-id> placeholder left anywhere
 
 In a monorepo, --range attributes each commit against its first parent, and
@@ -37,7 +39,7 @@ import sys
 from pathlib import Path
 
 from change_id import CHANGE_ID, Attribution, attribution, mint, repo_root
-from units import commit_attribution
+from units import commit_attribution, not_an_option
 
 # The type table in sds-commit/SKILL.md, in its order.
 TYPES = ("feat", "fix", "refactor", "perf", "style", "test", "docs", "build",
@@ -50,6 +52,9 @@ SCOPE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 # 11 holds this tuple to.
 TESTED_TYPES = ("feat", "fix")
 TEST_EXEMPTIONS = ("docs", "config", "generated", "acceptance")
+# The levels of the table in sds-project/SKILL.md, which invariant 15 holds this
+# tuple to. A commit that names none is normal.
+RISK_LEVELS = ("small", "normal", "high")
 TRAILER = re.compile(r"^[A-Za-z][A-Za-z0-9-]*: ")
 SCISSORS = "# ------------------------ >8 ------------------------"
 # Messages git or an autosquash workflow writes, which a hook lets through;
@@ -157,6 +162,16 @@ def check(message: str, expected: str | Attribution | None) -> list[str]:
         if subject and subject["type"] not in TESTED_TYPES:
             problems.append(f"a Test-Exempt trailer on a {subject['type']} commit, which "
                             "needs none")
+    levels = [line for line in lines if line.startswith("Risk-Level:")]
+    if len(levels) > 1:
+        problems.append(f"{len(levels)} Risk-Level trailers; at most one is allowed")
+    for line in levels[:1]:
+        value = line.partition(":")[2].strip()
+        if value not in RISK_LEVELS:
+            problems.append(f"Risk-Level names {value!r}, which is not one of "
+                            f"{', '.join(RISK_LEVELS)} (see sds-project)")
+        if line not in paragraphs(message)[-1]:
+            problems.append("the Risk-Level trailer is not in the final paragraph")
     if expected:
         problems += _unit_trailers(lines, paragraphs(message)[-1], expected)
     if "<software-id>" in message:
@@ -242,7 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--hook", type=Path, metavar="FILE",
                       help="the message file git passes to a commit-msg hook")
-    mode.add_argument("--range", metavar="A..B", help="a revision range to check")
+    mode.add_argument("--range", type=not_an_option, metavar="A..B",
+                      help="a revision range to check")
     parser.add_argument("--root", type=Path,
                         help="repository root (default: the enclosing git repository)")
     args = parser.parse_args(argv)

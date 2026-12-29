@@ -255,7 +255,8 @@ exact YAML and the reason; you never edit the CI definition.
   pull request: one `Change-Id` per commit, carrying the id `sds-commit` gives
   it, and in a monorepo exactly the `Affects:` and `Changes-Package:` trailers
   its paths give it; and a test or a `Test-Exempt:` trailer on every `feat`
-  and `fix` (`sds-testing`). It also scans the changed test files for tests that
+  and `fix` (`sds-testing`); and that a change marked `Risk-Level: small` is small,
+  per **The risk level** in `sds-project/SKILL.md`. It also scans the changed test files for tests that
   cannot prove anything, and checks the specification: every criterion a test
   cites exists, and every one due before the current stage has a test. A
   project that keeps its specification elsewhere passes `--specs`. It runs the kit at the release

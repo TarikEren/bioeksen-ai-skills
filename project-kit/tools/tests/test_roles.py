@@ -321,6 +321,14 @@ class GuardTest(ProjectTest):
                       "close a1", "close --record"):
             self.assertRefused("code-reviewer", "Bash", command=f"{run} {given}")
 
+    def test_a_reviewer_runs_the_kits_checks_and_no_other_role_does(self):
+        for name in ("check_levels.py", "check_tests.py", "check_project.py"):
+            self.write(f".bioeksen-sds/project-kit/tools/{name}", "x")
+            command = f"python3 .bioeksen-sds/project-kit/tools/{name} --range main..HEAD"
+            self.assertAllowed("code-reviewer", "Bash", command=command)
+            for agent in ("developer", "tester"):
+                self.assertRefused(agent, "Bash", command=command)
+
     def test_a_role_that_does_not_see_every_file_reads_nothing_through_git(self):
         config = json.loads((self.root / ".claude/roles/roles.json").read_text(encoding="utf-8"))
         config["roles"]["developer"]["commands"].append("git diff *")

@@ -30,6 +30,7 @@ conventions:
         git fetch --quiet origin "+refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/origin/$CI_DEFAULT_BRANCH"
         python3 .bioeksen-sds/project-kit/tools/commit_msg.py --range "$RANGE"
         python3 .bioeksen-sds/project-kit/tools/check_tests.py --range "$RANGE" --main "origin/$CI_DEFAULT_BRANCH"
+        python3 .bioeksen-sds/project-kit/tools/check_levels.py --range "$RANGE"
         python3 .bioeksen-sds/project-kit/tools/check_project.py --range "$RANGE"
       fi
     - |

@@ -61,7 +61,7 @@ GIT = {
 # What a role that sees every file may also ask of git: they write only with --output.
 GIT_READS = {"diff", "log", "show", "rev-parse", "merge-base"}
 MESSAGE = {"-m", "--message", "-F", "--file"}
-SKILL_SCRIPT = re.compile(r"/(?:skills/sds-[a-z-]+/scripts|project-kit/conformance)/([a-z_]+\.py)$")
+SKILL_SCRIPT = re.compile(r"/(?:skills/sds-[a-z-]+/scripts|project-kit/(?:tools|conformance))/([a-z_]+\.py)$")
 # Git's own store holds every side's files, and a transcript what other agents read.
 ALWAYS_HIDDEN = (".git", ".git/**")
 NEVER_WRITTEN = {".git", ".claude", ".bioeksen", ".bioeksen-sds"}

@@ -25,13 +25,15 @@ generated project runs to stay on them.
    repository, and where CI checks it out too.
 4. **Copies the CI file for the project's git provider**, once the
    `sds-project` skill has recorded it: `ci/github/.github/workflows/bioeksen.yml`
-   or `ci/gitlab/.gitlab-ci.yml`. Each runs the commit, test, specification
+   or `ci/gitlab/.gitlab-ci.yml`. Each runs the commit, test, risk level, specification
    and release note checks on the `ci` runner, from a checkout of this repository at the pinned
    release, with a marked place for the conformance check. A generator that
    does not know the provider copies neither, and the assistant asks.
 5. **MAY write `.bioeksen/test-paths`**, one glob per line, when the project's
    tests live where the test check's built-in list would not find them. A
-   project whose tests follow its language's usual layout needs no file.
+   project whose tests follow its language's usual layout needs no file. It MAY
+   also write `.bioeksen/high-risk-paths`, one glob per line, for code that no
+   small change may touch, such as the module that takes payments.
 
 In `bio-software`, the monorepo, the generator writes a new app's directory
 and never copies `template/`: the monorepo's root already holds the settings
@@ -139,6 +141,7 @@ If this repository is private:
 | `tools/commit_msg.py --hook FILE` | Checks one message as a commit-msg hook, minting a missing `Change-Id` | The standard library |
 | `tools/commit_msg.py --range A..B` | Checks every non-merge commit in a range | The standard library |
 | `tools/check_tests.py --range A..B [--main REF]` | Checks that every `feat` and `fix` commit in a range adds something to a test that can prove a behaviour, or names its exemption in a `Test-Exempt:` trailer, per `sds-testing`. A deleted or moved test, a comment, and a skipped or assertion-free JavaScript, TypeScript or Python test do not count. An exemption fails when the commit changes more than it covers. `--main` names the main branch, so that a unit's acceptance tests are found on its branch before the range. Test paths come from `.bioeksen/test-paths` at the checkout, or a built-in list | The standard library |
+| `tools/check_levels.py --range A..B` | Checks that the commits marked `Risk-Level: small` are a small change, per **The risk level** in `sds-project`: no feature or breaking change, no specification or high-risk path touched, no number the specification states changed as configuration, and at most 50 product lines changed over the whole range. It notes a high-risk path in a commit not marked `high`, and a range that mixes small with other commits. `--specs` names another place for the specification | The standard library |
 | `tools/check_project.py --range A..B` | Scans the test files a range changes for skipped, focused and assertion-free tests, and checks each service's specification and what the tests cite, up to the stage before the stage plan's. A service with no specification yet is reported as not checked. `--specs` names another place for it | The standard library |
 | `tools/check_release_note.py VERSION` | Checks a release note against its range, after its commit and before the tag. In a monorepo it takes the unit's tag, e.g. `bio-inventory/v2.4.0` | The standard library |
 | `tools/units.py` | Release units as of a commit already made, for the checks above: the same attribution the mint script gives a staged change | The standard library |

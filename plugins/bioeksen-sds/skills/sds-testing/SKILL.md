@@ -138,7 +138,8 @@ changes. Without that, any feature would reach main untested under a label:
 - **`docs`**: only prose files change, and comments in code.
 - **`config`**: only configuration files change, and strings and numbers in
   code. A value changed in code is listed for the review, which decides
-  whether it is configuration or a rule.
+  whether it is configuration or a rule. A value the specification states, such
+  as a limit, is a rule: it changes there first, and a test fails before it.
 - **`generated`**: a file marked as generated changes, by a header such as
   `DO NOT EDIT` or by `linguist-generated` in `.gitattributes`, and no code
   without that mark.

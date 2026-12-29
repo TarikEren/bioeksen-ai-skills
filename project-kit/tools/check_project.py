@@ -28,6 +28,7 @@ from pathlib import Path
 
 from change_id import repo_root
 from check_tests import is_test, read_patterns
+from units import not_an_option
 
 SKILLS = Path(__file__).resolve().parents[2] / "plugins" / "bioeksen-sds" / "skills"
 sys.path[:0] = [str(SKILLS / skill / "scripts")
@@ -105,7 +106,7 @@ def check_specification(root: Path, service: str, tests: list[Path],
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Scan the tests a change touches, and check "
                                                  "each service's specification.")
-    parser.add_argument("--range", required=True, metavar="A..B",
+    parser.add_argument("--range", required=True, type=not_an_option, metavar="A..B",
                         help="the range whose test files to scan")
     parser.add_argument("--specs", help="where a service keeps its specification, when its "
                                         "conventions name another place")
