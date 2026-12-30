@@ -168,12 +168,14 @@ templates, never from the values a request carries, so a route is
 Each stack skill lists the values its binding sets; a Next.js app's are in
 `sds-nextjs-backend/SKILL.md`.
 
-`user` names a person by the principal key alone. The key identifies nobody once the
-person's data is erased, per **An app's own users** in
-`sds-auth/references/credentials.md`, so every record naming them stays as
-written and no longer identifies anyone. A name, an email or a UPN
-would be personal data in records that nothing may delete, `AUDIT` records
-above all, which are kept forever and never altered, per **The outbox**. An
+`user` names a person by the principal key alone. The key is a pseudonym: it says
+who the person is only to somebody who can match it, so it exposes far less than a
+name, and an erasure can cut the match while every record stays as written, per
+**An app's own users** in `sds-auth/references/credentials.md`. It is still
+personal data for as long as anyone can match it, per **Records that name a
+person**. A name, an email or a UPN would identify the person to every reader,
+and no erasure could reach it in records that nothing may delete, `AUDIT`
+records above all, which are kept forever and never altered, per **The outbox**. An
 `AUDIT` record therefore names a person nowhere but under `user`: not in its
 prose, and not under another key. The schema enforces the format:
 `LogFields` in `sds-api-design/references/openapi.yaml` refuses a record whose
@@ -354,6 +356,21 @@ every severity, because an intrusion is often found months after it began.
   holds every one; nothing else written before is.
 - **When it is removed**, or recorded as `Retention: short`, the outbox is
   the archive, and keeps every record still held as this table says.
+
+#### Records that name a person
+
+A record carrying `user=` is personal data while anyone can match the key to a
+person, so each window above is also how long personal data is kept. Laws such as
+the GDPR ask for a reason for that, and "forever" needs the strongest one.
+
+- **The specification MUST hold a decision**, per **Decisions** in
+  `sds-planning/SKILL.md`, before an app writes its first record naming a person:
+  the ground for keeping `AUDIT` and `SECURITY` records for their windows, such as
+  a law that requires the trail, and what a person who asks for erasure is told.
+  The user answers it, with whoever advises them on the law. A skill cannot.
+- **Where no ground holds for a window, a shorter one does.** That is a
+  deviation, so its row under **Decisions** names this rule, with how the records
+  are removed when the window ends. Nothing else shortens a window.
 
 ## Delivery
 

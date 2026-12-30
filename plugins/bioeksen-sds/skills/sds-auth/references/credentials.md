@@ -260,8 +260,20 @@ role, because the token carries the roles.
 
 When a person's data must be erased, the app sets the profile's personal
 fields to `null` in place. The key remains, so every log record that names the
-person, per `sds-logging/references/log-record.md`, stays exactly as written
-and no longer identifies anyone.
+person, per `sds-logging/references/log-record.md`, stays exactly as written.
+
+**Those records are pseudonymous, not anonymous.** The key still identifies the
+person to whoever can match it: the identity provider while their account exists
+there, another app's profile of them, a backup. Until nobody can, the records are
+personal data, under the GDPR among other laws, and erasing one app's profile does
+not change that. So an erasure:
+
+- MUST cover every place of the project's that matches the key to a person: each
+  app's profile, and the account, where the project controls it and the person is
+  leaving;
+- MUST NOT be reported to the person as complete while records naming their key
+  are kept: the answer says which are, why, and for how long, per **Records that
+  name a person** in `sds-logging/references/log-record.md`.
 
 ## Acting for a person
 

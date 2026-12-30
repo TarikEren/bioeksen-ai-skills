@@ -136,6 +136,7 @@ it logs and what it calls.
 | Own text in the tail | A failure whose error says more than its code's meaning | It is logged | The prose is the code's meaning, and the error's name and text are under `error=`, as `Name: message` | `sds-logging/references/log-record.md` |
 | Name survives the build | An error class the app defines, in a production build | An error of it is logged | `error=` carries the name the class sets, not one the build derived | `sds-logging/references/log-record.md` |
 | Operation from a template | A request to a path carrying an identifier | It fails and is logged | `op=` carries the operation's template, and not the identifier | `sds-logging/references/log-record.md` |
+| Erased person | A person whose data was erased, named by earlier records | The app's own tables are searched for their key | The profile's personal fields are `null`, and the records are unchanged | `sds-auth/references/credentials.md` |
 | Person by the principal key | A request by a signed-in person | A record names them | It carries `user=` and the principal key of their token, and no name, email or UPN | `sds-logging/references/log-record.md` |
 | Redacted cause | A driver error quoting a connection string with a password | It is logged | The password appears in no record | `sds-logging/references/log-record.md` |
 | Level from LOG_LEVEL | `LOG_LEVEL` set to `WARNING` | An `INFO` event happens | No record of it is written | `sds-logging/SKILL.md` |
