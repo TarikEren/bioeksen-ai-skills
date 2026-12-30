@@ -115,6 +115,12 @@ Methods carry their RFC 9110 semantics, which is what the retry rules in
 - A `PATCH` body is a JSON Merge Patch, RFC 7396: a field left out is
   unchanged, and a field set to `null` is removed. One patch format across the
   estate means a caller never has to ask which one an app took.
+- A `PATCH` request MUST be sent as `Content-Type: application/merge-patch+json`,
+  the type RFC 7396 registers. Any other, `application/json` included, is 415
+  `VAL-4600`, and that response carries `Accept-Patch: application/merge-patch+json`,
+  per RFC 5789. In a plain JSON document `null` is a value, and here it removes a
+  field, so the type is what says which was meant. The response is
+  `application/json`, like any other.
 - A state-changing `POST` honours `Idempotency-Key`, per `service-calls.md`.
 - A method the path does not serve is 405 `RES-4500`, with the
   methods it does serve in `Allow`, per `standard-api-endpoints.md`.

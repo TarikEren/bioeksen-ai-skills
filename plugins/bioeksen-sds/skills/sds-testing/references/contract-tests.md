@@ -72,6 +72,7 @@ it logs and what it calls.
 | Past the last page | A list with fewer records than one page | Page 2 is requested | 200, an empty array, and the true `totalCount` | `sds-api-design/references/app-endpoints.md` |
 | Create | A collection | A member is created | 201, a `Location` header naming the member, and the member in the body | `sds-api-design/references/app-endpoints.md` |
 | Merge Patch | A member | A JSON Merge Patch sets one field to `null` and leaves another out | The first field is removed and the second unchanged | `sds-api-design/references/app-endpoints.md` |
+| Patch media type | A member | The same `PATCH` is sent as `application/merge-patch+json`, then as `application/json` | The first is applied. The second is 415 `VAL-4600`, with `Accept-Patch: application/merge-patch+json`, and changes nothing | `sds-api-design/references/app-endpoints.md` |
 | Delete | A member | It is deleted | 204, with no body | `sds-api-design/references/app-endpoints.md` |
 | No store | Any of the five standard endpoints | It is called | The response carries `Cache-Control: no-store` | `sds-api-design/references/standard-api-endpoints.md` |
 

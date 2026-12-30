@@ -5,7 +5,8 @@ these paths, schemas and semantics. Endpoint-specific deviations MUST be
 documented in the owning app's own API spec.
 
 - All paths below are preceded by the host name of the app in question.
-- All requests and responses are `application/json; charset=utf-8`.
+- All requests and responses are `application/json; charset=utf-8`. The one
+  exception in the estate is a `PATCH` body, per `app-endpoints.md`.
 - The keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
 A component that runs only inside jobs, such as an AI task's wrapper started
