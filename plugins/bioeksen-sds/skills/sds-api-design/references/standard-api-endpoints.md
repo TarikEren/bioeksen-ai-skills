@@ -5,7 +5,8 @@ these paths, schemas and semantics. Endpoint-specific deviations MUST be
 documented in the owning app's own API spec.
 
 - All paths below are preceded by the host name of the app in question.
-- All requests and responses are `application/json; charset=utf-8`.
+- All requests and responses are `application/json; charset=utf-8`. The one
+  exception in the estate is a `PATCH` body, per `app-endpoints.md`.
 - The keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
 A component that runs only inside jobs, such as an AI task's wrapper started
@@ -162,8 +163,10 @@ says what went wrong also says what `details` holds.
 
 ### Method, size and media type
 
-Any endpoint MAY answer 405 with `RES-4500` for a method it does not serve,
-and an endpoint that takes a body MAY answer 415 with `VAL-4600`, and MUST
+Any endpoint MAY answer 405 with `RES-4500` for a method it does not serve. That
+response MUST carry `Allow`, which RFC 9110 requires, listing the methods the path
+does serve, e.g. `Allow: GET, HEAD`: a 405 without it says the method is wrong and
+not which one is right. An endpoint that takes a body MAY answer 415 with `VAL-4600`, and MUST
 answer 413 with `VAL-4550` for a body over its limit, below. These hold for
 every endpoint in the estate, so no endpoint's response list repeats them.
 
@@ -183,6 +186,11 @@ balancer in front of the app may refuse an oversized body with a 413 of its
 own before the app ever sees the request, and that response carries no
 envelope. A client MUST handle a 413 by its status alone, and MUST NOT assume
 it carries a `code`.
+
+### Unauthenticated responses
+
+A 401 response MUST carry `WWW-Authenticate`, with the challenge **The
+challenge** in `sds-auth/SKILL.md` gives.
 
 ### Rate limited responses
 

@@ -88,6 +88,22 @@ normative, in `sds-logging/references/code-prefixes.md`.
 Each step is a test to write before the check it covers: the Auth table in
 `sds-testing/references/contract-tests.md` has a case for every one.
 
+## The challenge
+
+Every 401 an HTTP endpoint answers MUST carry `WWW-Authenticate`, which RFC 9110
+requires, with the `Bearer` challenge of RFC 6750:
+
+| Code | Header |
+|------|--------|
+| `AUTH-4100` | `WWW-Authenticate: Bearer` |
+| `AUTH-4101`, `AUTH-4102`, `AUTH-4103` | `WWW-Authenticate: Bearer error="invalid_token"` |
+
+It says how to present a credential, and generic HTTP clients and gateways read it
+where they cannot read the body's `code`. It MUST NOT carry `error_description`:
+what a 401 may say is limited below. An app that keeps its own sessions sends the
+same header, since no scheme is registered for a cookie, and never `Basic`,
+which makes a browser open its own password prompt.
+
 ## What a rejection may say
 
 **A record that belongs to another principal is not found**: 404 with

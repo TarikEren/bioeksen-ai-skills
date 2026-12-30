@@ -5,8 +5,8 @@
 
 It exists so check_service.py can be exercised end to end, and doubles as
 the shortest readable statement of what those endpoints require of a
-response: the error envelope, the X-Request-Id echo, Cache-Control, and the
-order in which the selection procedure picks a code. It stores nothing, its
+response: the error envelope, the X-Request-Id echo, Cache-Control, the headers
+a 401 and a 405 carry, and the order in which the selection procedure picks a code. It stores nothing, its
 numbers are placeholders, it accepts one fixed operator token in place
 of the JWT validation sds-auth requires, it serves one page, /, and it does
 not rate limit.
@@ -118,6 +118,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/admin/logs": ("GET", True, self.logs),
             "/api/client-errors": ("POST", False, self.client_error),
         }
+        extra: dict[str, str] = {}
         try:
             if url.path not in routes:
                 raise Fault("RES-4200")
@@ -131,9 +132,14 @@ class Handler(BaseHTTPRequestHandler):
             status, body = handler(query)
         except Fault as fault:
             status, meaning = CODES[fault.code]
+            if status == 401:
+                extra["WWW-Authenticate"] = ("Bearer" if fault.code == "AUTH-4100"
+                                             else 'Bearer error="invalid_token"')
+            if status == 405:
+                extra["Allow"] = served
             body = {"status": "fail", "code": fault.code, "message": meaning,
                     "details": fault.details}
-        self.send(status, body)
+        self.send(status, body, extra)
 
     def origin(self) -> str:
         """The stub's own origin: the scheme and host the request reached it at."""
@@ -146,12 +152,14 @@ class Handler(BaseHTTPRequestHandler):
         if header[len("Bearer "):] != self.operator_token:
             raise Fault("AUTH-4101")
 
-    def send(self, status: int, body: dict) -> None:
+    def send(self, status: int, body: dict, extra: dict[str, str] | None = None) -> None:
         data = json.dumps(body).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Request-Id", self.request_id)
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)

@@ -30,7 +30,7 @@ it logs and what it calls.
 | Invalid field value | A body field of the wrong type, format or range | It is submitted | 400 `VAL-4006` | `sds-logging/references/code-prefixes.md` |
 | Unknown body field | A body carrying a field the endpoint does not define | It is submitted | 400 `VAL-4007` | `sds-api-design/references/app-endpoints.md` |
 | Dangling reference | A body field naming a related record that does not exist | It is submitted | 400 `VAL-4006`, with that field in `details` | `sds-logging/references/code-prefixes.md` |
-| Unserved method | A path that exists | It is called with a method it does not serve | 405 `RES-4500` | `sds-logging/references/code-prefixes.md` |
+| Unserved method | A path that exists | It is called with a method it does not serve | 405 `RES-4500`, with the methods the path serves in `Allow` | `sds-api-design/references/standard-api-endpoints.md` |
 | Body too large | A body one byte over the endpoint's limit: 1 MiB, unless the app records another | It is submitted | 413 `VAL-4550` | `sds-api-design/references/standard-api-endpoints.md` |
 | Understated length | A body over the limit sent chunked, or under a `Content-Length` that understates it | It is submitted | 413 `VAL-4550`, refused before it is read whole | `sds-api-design/references/standard-api-endpoints.md` |
 | Missing resource | An id no resource has | It is requested | 404 `RES-4200` | `sds-logging/references/code-prefixes.md` |
@@ -72,6 +72,7 @@ it logs and what it calls.
 | Past the last page | A list with fewer records than one page | Page 2 is requested | 200, an empty array, and the true `totalCount` | `sds-api-design/references/app-endpoints.md` |
 | Create | A collection | A member is created | 201, a `Location` header naming the member, and the member in the body | `sds-api-design/references/app-endpoints.md` |
 | Merge Patch | A member | A JSON Merge Patch sets one field to `null` and leaves another out | The first field is removed and the second unchanged | `sds-api-design/references/app-endpoints.md` |
+| Patch media type | A member | The same `PATCH` is sent as `application/merge-patch+json`, then as `application/json` | The first is applied. The second is 415 `VAL-4600`, with `Accept-Patch: application/merge-patch+json`, and changes nothing | `sds-api-design/references/app-endpoints.md` |
 | Delete | A member | It is deleted | 204, with no body | `sds-api-design/references/app-endpoints.md` |
 | No store | Any of the five standard endpoints | It is called | The response carries `Cache-Control: no-store` | `sds-api-design/references/standard-api-endpoints.md` |
 
@@ -107,6 +108,7 @@ it logs and what it calls.
 | Wrong audience | An unexpired token whose `aud` names another app | It is presented here | 401 `AUTH-4101` | `sds-auth/references/credentials.md` |
 | Version 1 token, on Entra ID | An unexpired version 1 token from the configured tenant | A protected endpoint is called | 401 `AUTH-4101` | `sds-auth/references/entra-id.md` |
 | Keyed by the principal key | Two tokens for one person, with the same principal key and, on Entra ID, different `sub` values | Each is presented | The app treats them as one person, and its records name them by the same `user=` | `sds-auth/references/credentials.md` |
+| Challenge | A request without a credential, and one with a credential that is refused | A protected endpoint answers 401 | Each carries `WWW-Authenticate: Bearer`, the second with `error="invalid_token"`, and neither an `error_description` | `sds-auth/SKILL.md` |
 | Issuer unreachable | A token with an unknown `kid` while the key fetch fails | A protected endpoint is called | 503 `AUTH-5500` | `sds-auth/references/credentials.md` |
 | Foreign origin | A request whose `Origin` is another site's | An endpoint that accepts only its app's own origin is called | 403 `PERM-4153` | `sds-auth/SKILL.md` |
 | Origin before role | A non-operator's request from another site | An operator endpoint that accepts only its app's own origin is called | 403 `PERM-4153`, not `PERM-4151` | `sds-logging/references/code-prefixes.md` |
@@ -134,6 +136,7 @@ it logs and what it calls.
 | Own text in the tail | A failure whose error says more than its code's meaning | It is logged | The prose is the code's meaning, and the error's name and text are under `error=`, as `Name: message` | `sds-logging/references/log-record.md` |
 | Name survives the build | An error class the app defines, in a production build | An error of it is logged | `error=` carries the name the class sets, not one the build derived | `sds-logging/references/log-record.md` |
 | Operation from a template | A request to a path carrying an identifier | It fails and is logged | `op=` carries the operation's template, and not the identifier | `sds-logging/references/log-record.md` |
+| Erased person | A person whose data was erased, named by earlier records | The app's own tables are searched for their key | The profile's personal fields are `null`, and the records are unchanged | `sds-auth/references/credentials.md` |
 | Person by the principal key | A request by a signed-in person | A record names them | It carries `user=` and the principal key of their token, and no name, email or UPN | `sds-logging/references/log-record.md` |
 | Redacted cause | A driver error quoting a connection string with a password | It is logged | The password appears in no record | `sds-logging/references/log-record.md` |
 | Level from LOG_LEVEL | `LOG_LEVEL` set to `WARNING` | An `INFO` event happens | No record of it is written | `sds-logging/SKILL.md` |

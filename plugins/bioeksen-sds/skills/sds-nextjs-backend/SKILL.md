@@ -264,6 +264,14 @@ repositories and services that use the schema; `sds-database` § 5 and
 
 - **Route handlers** use the Web `Request` and `Response` APIs. They are not
   cached by default; only `GET` can opt in, and other methods never are.
+- **Answer the methods a route does not serve.** For a method the file does not
+  export, Next.js answers a 405 with no body and no `Allow`, which breaks
+  `sds-api-design/references/standard-api-endpoints.md`. Export one shared handler
+  for each of them, which answers `RES-4500` through the project's error mapping
+  with the served methods in `Allow`. `HEAD` counts as served beside `GET`, and
+  `OPTIONS` always: Next.js answers both itself.
+- **The error mapping adds `WWW-Authenticate` to every 401**, with the challenge
+  `sds-auth/SKILL.md` gives, so no handler has to remember it.
 - **Server actions** are for mutations. Actions are queued, so fetching data
   through them serialises requests. After a mutation, call `revalidatePath` or
   `revalidateTag` for what changed, and return the envelope `sds-api-design`

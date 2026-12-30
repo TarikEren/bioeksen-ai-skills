@@ -12,7 +12,8 @@ info:
 
     Any endpoint may also answer 405 (RES-4500), and one that takes a body
     413 (VAL-4550) or 415 (VAL-4600). Those apply across the estate and are
-    not repeated in each operation's responses.
+    not repeated in each operation's responses. The 405 is MethodNotAllowed
+    under components.
 
 paths:
   /api/health:
@@ -305,6 +306,23 @@ components:
         type: integer
         minimum: 0
 
+    WWWAuthenticate:
+      description: >-
+        The Bearer challenge RFC 9110 requires of every 401: "Bearer" when no
+        credential was sent, and with error="invalid_token" when one was
+        refused. Defined normatively in sds-auth/SKILL.md.
+      required: true
+      schema:
+        type: string
+        pattern: "^Bearer( .+)?$"
+    Allow:
+      description: >-
+        The methods the path does serve, which RFC 9110 requires of every 405.
+      required: true
+      schema:
+        type: string
+        pattern: "^[A-Z]+(\\s*,\\s*[A-Z]+)*$"
+
   # Cross-cutting request headers. Every endpoint in the estate takes these,
   # not only the five defined here, so an app's own schema references them
   # rather than repeating them.
@@ -358,6 +376,8 @@ components:
     Unauthorized:
       description: Missing or invalid credential.
       headers:
+        WWW-Authenticate:
+          $ref: "#/components/headers/WWWAuthenticate"
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
       content:
@@ -389,6 +409,19 @@ components:
     Forbidden:
       description: Authenticated, but not an operator.
       headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    MethodNotAllowed:
+      description: >-
+        RES-4500. The path exists and does not serve the method. Any endpoint
+        may answer it, so no operation repeats it.
+      headers:
+        Allow:
+          $ref: "#/components/headers/Allow"
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
       content:

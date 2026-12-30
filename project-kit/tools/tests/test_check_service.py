@@ -34,6 +34,31 @@ class ReportsRateLimited(Handler):
                         "message": "Rate limit exceeded", "details": None})
 
 
+class Without(Handler):
+    """The stub, leaving one header out of every response."""
+
+    left_out = ""
+
+    def send_header(self, keyword: str, value: str) -> None:
+        if keyword != self.left_out:
+            super().send_header(keyword, value)
+
+
+class NoChallenge(Without):
+    left_out = "WWW-Authenticate"
+
+
+class NoAllow(Without):
+    left_out = "Allow"
+
+
+class AllowsAnotherMethod(Handler):
+    """The stub, whose 405 does not name the method the path serves."""
+
+    def send_header(self, keyword: str, value: str) -> None:
+        super().send_header(keyword, "POST" if keyword == "Allow" else value)
+
+
 def serving(test: unittest.TestCase, handler: type[Handler]) -> str:
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -81,6 +106,29 @@ class AgainstTheStubTest(unittest.TestCase):
         self.assertEqual(status, 2, out)
         self.assertIn("NOT RUN", out)
         self.assertNotIn("FAIL", out)
+
+
+class RejectionHeadersTest(unittest.TestCase):
+    """What RFC 9110 requires of a 401 and a 405."""
+
+    def check(self, handler: type[Handler]) -> tuple[int, str]:
+        return run(load(), "--base-url", serving(self, handler), "--operator-token",
+                   DEFAULT_TOKEN)
+
+    def test_a_401_without_a_challenge_fails(self):
+        status, out = self.check(NoChallenge)
+        self.assertEqual(status, 1, out)
+        self.assertIn("no WWW-Authenticate header", out)
+
+    def test_a_405_that_does_not_say_what_the_path_serves_fails(self):
+        status, out = self.check(NoAllow)
+        self.assertEqual(status, 1, out)
+        self.assertIn("no Allow header", out)
+
+    def test_a_405_that_leaves_out_the_served_method_fails(self):
+        status, out = self.check(AllowsAnotherMethod)
+        self.assertEqual(status, 1, out)
+        self.assertIn("Allow does not name GET", out)
 
 
 class ClientErrorsTest(unittest.TestCase):
