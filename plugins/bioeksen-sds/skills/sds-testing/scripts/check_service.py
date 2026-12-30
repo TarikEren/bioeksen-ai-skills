@@ -9,7 +9,8 @@ sds-api-design/references/openapi.yaml declares for its path and status —
 body schema and declared headers — so the schema stays the only definition
 and this script restates none of it. On top of that it checks what a schema
 cannot express: that X-Request-Id is echoed, or replaced when malformed; that
-a request without a credential gets 401 AUTH-4100; and, given an operator
+a request without a credential gets 401 AUTH-4100; that a method the path does
+not serve gets 405 RES-4500, with Allow naming the one it does; and, given an operator
 token (or BIOEKSEN_OPERATOR_TOKEN), that each bad query parameter gets the
 code the selection procedure gives it. For POST /api/client-errors it checks
 that a report from another site gets 403 PERM-4153, that a report needs no
@@ -113,6 +114,10 @@ class Schemas:
                     f"{method.upper()} {path}"]
         response, pointer = self.deref(
             declared[str(status)], f"/paths/{escape(path)}/{method}/responses/{status}")
+        return self.judge(response, pointer, headers, body)
+
+    def judge(self, response: dict, pointer: str, headers, body: bytes) -> list[str]:
+        """Problems with an answer, judged by the response object at pointer."""
         problems = []
         for name, header in response.get("headers", {}).items():
             header, header_pointer = self.deref(header, f"{pointer}/headers/{escape(name)}")
@@ -215,6 +220,19 @@ def run_checks(base_url: str, token: str | None, schemas: Schemas,
     generated = headers.get("X-Request-Id")
     results.append(("an absent X-Request-Id is generated", [] if (
         generated and REQUEST_ID.match(generated)) else [f"answered {generated!r}"]))
+
+    # The liveness probe needs no credential, and a DELETE there changes nothing.
+    status, headers, body = request(base_url, "/api/health/live", sent, method="DELETE")
+    problems = [] if status == 405 else [f"answered {status}, expected 405"]
+    if not problems:
+        shared = "/components/responses/MethodNotAllowed"
+        problems = schemas.judge(*schemas.deref({"$ref": f"#{shared}"}, shared), headers, body)
+        allowed = headers.get("Allow")
+        if allowed and "GET" not in [method.strip() for method in allowed.split(",")]:
+            problems.append(f"Allow does not name GET: {allowed!r}")
+        if code_of(body) != "RES-4500":
+            problems.append(f"code {code_of(body)!r}, expected RES-4500")
+    results.append(("DELETE /api/health/live answers 405 RES-4500, with Allow", problems))
 
     operator_checks = [
         ("GET /api/health with an operator token",

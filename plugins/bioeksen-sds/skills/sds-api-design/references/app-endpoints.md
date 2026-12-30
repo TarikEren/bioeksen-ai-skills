@@ -116,7 +116,8 @@ Methods carry their RFC 9110 semantics, which is what the retry rules in
   unchanged, and a field set to `null` is removed. One patch format across the
   estate means a caller never has to ask which one an app took.
 - A state-changing `POST` honours `Idempotency-Key`, per `service-calls.md`.
-- A method the path does not serve is 405 `RES-4500`.
+- A method the path does not serve is 405 `RES-4500`, with the
+  methods it does serve in `Allow`, per `standard-api-endpoints.md`.
 
 ## Unknown input
 

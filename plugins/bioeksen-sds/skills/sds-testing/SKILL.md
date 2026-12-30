@@ -473,7 +473,8 @@ python ${CLAUDE_SKILL_DIR}/scripts/check_service.py --base-url http://localhost:
 
 It checks every response against `sds-api-design/references/openapi.yaml`,
 and what no schema can express: the `X-Request-Id` echo, 401 `AUTH-4100`
-without a credential, with an operator token the code for each bad query
+without a credential, 405 `RES-4500` with `Allow` for a method a path does not
+serve, with an operator token the code for each bad query
 parameter, and the client error endpoint's refusals: 403 `PERM-4153` from
 another site and 400 `VAL-4006` for a route the app does not serve. A report
 from the app's own page is accepted: pass `--client-route` when the app

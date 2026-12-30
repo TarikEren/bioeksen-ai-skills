@@ -30,7 +30,7 @@ it logs and what it calls.
 | Invalid field value | A body field of the wrong type, format or range | It is submitted | 400 `VAL-4006` | `sds-logging/references/code-prefixes.md` |
 | Unknown body field | A body carrying a field the endpoint does not define | It is submitted | 400 `VAL-4007` | `sds-api-design/references/app-endpoints.md` |
 | Dangling reference | A body field naming a related record that does not exist | It is submitted | 400 `VAL-4006`, with that field in `details` | `sds-logging/references/code-prefixes.md` |
-| Unserved method | A path that exists | It is called with a method it does not serve | 405 `RES-4500` | `sds-logging/references/code-prefixes.md` |
+| Unserved method | A path that exists | It is called with a method it does not serve | 405 `RES-4500`, with the methods the path serves in `Allow` | `sds-api-design/references/standard-api-endpoints.md` |
 | Body too large | A body one byte over the endpoint's limit: 1 MiB, unless the app records another | It is submitted | 413 `VAL-4550` | `sds-api-design/references/standard-api-endpoints.md` |
 | Understated length | A body over the limit sent chunked, or under a `Content-Length` that understates it | It is submitted | 413 `VAL-4550`, refused before it is read whole | `sds-api-design/references/standard-api-endpoints.md` |
 | Missing resource | An id no resource has | It is requested | 404 `RES-4200` | `sds-logging/references/code-prefixes.md` |
@@ -107,6 +107,7 @@ it logs and what it calls.
 | Wrong audience | An unexpired token whose `aud` names another app | It is presented here | 401 `AUTH-4101` | `sds-auth/references/credentials.md` |
 | Version 1 token, on Entra ID | An unexpired version 1 token from the configured tenant | A protected endpoint is called | 401 `AUTH-4101` | `sds-auth/references/entra-id.md` |
 | Keyed by the principal key | Two tokens for one person, with the same principal key and, on Entra ID, different `sub` values | Each is presented | The app treats them as one person, and its records name them by the same `user=` | `sds-auth/references/credentials.md` |
+| Challenge | A request without a credential, and one with a credential that is refused | A protected endpoint answers 401 | Each carries `WWW-Authenticate: Bearer`, the second with `error="invalid_token"`, and neither an `error_description` | `sds-auth/SKILL.md` |
 | Issuer unreachable | A token with an unknown `kid` while the key fetch fails | A protected endpoint is called | 503 `AUTH-5500` | `sds-auth/references/credentials.md` |
 | Foreign origin | A request whose `Origin` is another site's | An endpoint that accepts only its app's own origin is called | 403 `PERM-4153` | `sds-auth/SKILL.md` |
 | Origin before role | A non-operator's request from another site | An operator endpoint that accepts only its app's own origin is called | 403 `PERM-4153`, not `PERM-4151` | `sds-logging/references/code-prefixes.md` |
